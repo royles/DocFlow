@@ -35,10 +35,11 @@ _ready: set[str] = set()
 def connection() -> Iterator[sqlite3.Connection]:
     database = data_dir() / "security.db"
     key = str(database)
+    missing = not database.exists()
     conn = sqlite3.connect(database, timeout=30)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
-    if key not in _ready or not database.exists():
+    if key not in _ready or missing:
         with _lock:
             _init(conn)
             _ready.add(key)
@@ -182,11 +183,11 @@ def count_users() -> int:
         return conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
 
 
-def create_user(username: str, password: str | None, roles) -> dict:
+def create_user(username: str, password: str | None, roles, check_rules: bool = True) -> dict:
     username = str(username or "").strip()
     if not USERNAME.match(username):
         raise BadRequest("User names are 1 to 64 letters, digits, dots, dashes, underscores or @, starting with a letter or digit.")
-    if password is not None:
+    if password is not None and check_rules:
         check_password_rules(password)
     roles = _roles(roles)
     with connection() as conn:

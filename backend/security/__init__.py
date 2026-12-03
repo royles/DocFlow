@@ -17,6 +17,7 @@ import contextvars
 import logging
 import os
 import secrets
+import threading
 from dataclasses import dataclass
 
 from backend.errors import BadRequest, Forbidden
@@ -170,20 +171,39 @@ def check_new_owner(username) -> str:
     return name
 
 
+_bootstrap_lock = threading.Lock()
+
+
+def _announce(message: str, level: int = logging.WARNING) -> None:
+    print(f"{APP}: {message}", flush=True)
+    log.log(level, message)
+
+
 def bootstrap() -> None:
-    """Create the first admin when there are no users yet."""
-    if not enabled() or store.count_users():
+    """Create the first admin when there are no users yet: at startup, and again at sign-in
+    if the user store was emptied or deleted while the app was running."""
+    if not enabled():
         return
-    username = env("ADMIN_USER", "admin") or "admin"
-    password = env("ADMIN_PASSWORD")
-    generated = not password
+    with _bootstrap_lock:
+        if store.count_users():
+            return
+        username = admin_name()
+        password = env("ADMIN_PASSWORD")
+        generated = not password
+        if generated:
+            password = secrets.token_urlsafe(15)
+        try:
+            # The configured password is the operator's choice, so it is not held to the length rule.
+            store.create_user(username, password, ["admin", "ux", "api", "mcp"], check_rules=False)
+        except BadRequest as exc:
+            _announce(f"could not create the first admin user {username!r} from {PREFIX}_ADMIN_USER: {exc}", logging.ERROR)
+            return
     if generated:
-        password = secrets.token_urlsafe(15)
-    store.create_user(username, password, ["admin", "ux", "api", "mcp"])
-    if generated:
-        message = (
-            f"{APP}: created the first admin user {username!r} with password {password!r}. "
+        _announce(
+            f"created the first admin user {username!r} with password {password!r}. "
             f"Sign in and change it, or set {PREFIX}_ADMIN_PASSWORD before the first start."
         )
-        print(message, flush=True)
-        log.warning("Created the first admin user %r with a generated password (printed to the application log).", username)
+    else:
+        _announce(f"created the first admin user {username!r} with the password in {PREFIX}_ADMIN_PASSWORD.", logging.INFO)
+        if len(password) < store.MIN_PASSWORD:
+            _announce(f"{PREFIX}_ADMIN_PASSWORD is shorter than {store.MIN_PASSWORD} characters. Change it after signing in.")

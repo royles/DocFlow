@@ -18,7 +18,7 @@ import httpx
 os.environ.setdefault("DOCFLOW_DATA_DIR", tempfile.mkdtemp(prefix="docflow-test-"))
 
 from backend import security
-from backend.security import store
+from backend.security import routes, store
 from backend.vectors import close_client
 from tests import fake_openai
 from tests.helpers import Server, shared_app_server
@@ -344,6 +344,29 @@ class BootstrapTests(unittest.TestCase):
             self.assertEqual(set(user["roles"].split(",")), {"admin", "ux", "api", "mcp"})
             security.bootstrap()
             self.assertEqual(store.count_users(), 1)
+
+    def test_a_short_configured_password_still_works(self):
+        folder = tempfile.mkdtemp(prefix="docflow-boot-")
+        with mock.patch.dict(os.environ, {"DOCFLOW_DATA_DIR": folder, "DOCFLOW_AUTH": "on", "DOCFLOW_ADMIN_USER": "chris", "DOCFLOW_ADMIN_PASSWORD": "short"}):
+            security.bootstrap()
+            self.assertIsNotNone(store.authenticate("chris", "short"))
+
+    def test_an_invalid_admin_name_is_reported_not_raised(self):
+        folder = tempfile.mkdtemp(prefix="docflow-boot-")
+        with mock.patch.dict(os.environ, {"DOCFLOW_DATA_DIR": folder, "DOCFLOW_AUTH": "on", "DOCFLOW_ADMIN_USER": "Chris Royles", "DOCFLOW_ADMIN_PASSWORD": PASSWORD}):
+            with mock.patch("builtins.print") as printed:
+                security.bootstrap()
+            self.assertEqual(store.count_users(), 0)
+            self.assertIn("could not create the first admin user", printed.call_args[0][0])
+            with self.assertRaisesRegex(security.BadRequest, "application log"):
+                routes.check_credentials("Chris Royles", PASSWORD, "127.0.0.1")
+
+    def test_sign_in_recreates_the_admin_after_the_store_is_deleted(self):
+        folder = tempfile.mkdtemp(prefix="docflow-boot-")
+        with mock.patch.dict(os.environ, {"DOCFLOW_DATA_DIR": folder, "DOCFLOW_AUTH": "on", "DOCFLOW_ADMIN_PASSWORD": PASSWORD}):
+            security.bootstrap()
+            os.remove(os.path.join(folder, "security.db"))
+            self.assertEqual(routes.check_credentials("admin", PASSWORD, "127.0.0.1")["username"], "admin")
 
     def test_passwords_are_hashed(self):
         stored = store.hash_password(PASSWORD)

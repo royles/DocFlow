@@ -45,6 +45,9 @@ def check_credentials(username: str, password: str, address: str) -> dict:
     keys = (f"user:{username.strip().lower()}", f"ip:{address}")
     if _by_user.blocked(keys[0]) or _by_address.blocked(keys[1]):
         raise BadRequest("Too many failed sign-ins. Wait 15 minutes and try again.")
+    security.bootstrap()
+    if not store.count_users():
+        raise BadRequest("There are no users yet and the first admin could not be created. See the application log for the reason.")
     user = store.authenticate(username, password)
     if user is None:
         _by_user.fail(keys[0])
