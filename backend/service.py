@@ -1,5 +1,6 @@
 """Knowledge base operations shared by the REST API and the MCP tools."""
 
+import json
 import logging
 import threading
 import time
@@ -8,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from backend import audit, bedrock, chats, db, followups, google_drive, indexing, judge, model_settings, models, progress, security, vectors, web_import
+from backend import summary as summaries
 from backend.chunking import chunk_located
 from backend.embeddings import embed
 from backend.errors import BadRequest, Forbidden, NotFound
@@ -23,11 +25,20 @@ _ALGORITHMS = {"hnsw", "exact"}
 
 def list_knowledge_bases() -> list[dict]:
     """The caller's own knowledge bases and the public ones; every one for an admin."""
-    return [_with_access(row) for row in db.list_kbs()]
+    return [_with_access(row, summary=False) for row in db.list_kbs()]
 
 
 def get_knowledge_base(kb_id: str) -> dict:
-    return _with_access(_require(kb_id))
+    """A base with its summary: the first 500 words of each of its documents, combined."""
+    row = _require(kb_id)
+    if row["document_count"] and not row["summary"] and security.owns(row["owner"]) and kb_id not in _summary_tried:
+        # Documents loaded before summaries existed: build theirs from the index, once.
+        _summary_tried.add(kb_id)
+        try:
+            row = _refresh_summary(kb_id)
+        except Exception:
+            log.exception("Could not build the summary of knowledge base %s", kb_id)
+    return _with_access(row)
 
 
 def create_knowledge_base(payload: dict) -> dict:
@@ -147,6 +158,7 @@ def _index(kb_id: str, filename: str, data: bytes, progress_id: str, source_url:
     if not document.text:
         raise BadRequest("No text could be read from that file.")
     progress.update(progress_id, phase="chunking")
+    excerpt = summaries.first_words(document.text)
     located = chunk_located(document.text, current["chunk_size"], current["chunk_overlap"])
     pieces = [piece for piece, _, _ in located]
     limit = max_chunks()
@@ -203,6 +215,7 @@ def _index(kb_id: str, filename: str, data: bytes, progress_id: str, source_url:
             "chunk_count": len(pieces),
             "created_at": _now(),
             "source_url": source_url,
+            "excerpt": excerpt,
         }
         db.insert_document(row)
     except Exception:
@@ -212,8 +225,9 @@ def _index(kb_id: str, filename: str, data: bytes, progress_id: str, source_url:
         except Exception:
             log.exception("Could not remove partial chunks of %s", safe_name)
         raise
+    _refresh_summary_quietly(kb_id)
     progress.update(progress_id, phase="done")
-    return row
+    return {key: value for key, value in row.items() if key != "excerpt"}
 
 
 def add_drive_file(kb_id: str, file_id: str, progress_id: str = "") -> dict:
@@ -272,6 +286,7 @@ def delete_document(kb_id: str, document_id: str) -> None:
     vectors.delete_document(current["collection"], document_id)
     if not db.delete_document(kb_id, document_id):
         raise NotFound("Document not found.")
+    _refresh_summary_quietly(kb_id)
 
 
 def search(name_or_id: str, question: str, top_k: int = 5) -> dict:
@@ -442,8 +457,49 @@ def _editable(kb_id: str) -> dict:
     return row
 
 
-def _with_access(row: dict) -> dict:
-    return {**row, "can_edit": security.owns(row["owner"])}
+def _with_access(row: dict, summary: bool = True) -> dict:
+    """A knowledge base for the API. The summary is long, so lists leave it out."""
+    data = {**row, "can_edit": security.owns(row["owner"])}
+    sources = json.loads(data.pop("summary_docs", None) or "[]")
+    if summary:
+        data["summary_documents"] = sources
+    else:
+        data.pop("summary", None)
+    return data
+
+
+_summary_lock = threading.Lock()
+_summary_tried: set[str] = set()
+
+
+def _refresh_summary(kb_id: str) -> dict:
+    """Rebuild the base's summary from its documents' excerpts and keep it with the base.
+
+    A document loaded before excerpts were stored gets one from the first chunks in the index.
+    """
+    with _summary_lock:
+        current = db.get_kb(kb_id)
+        if current is None:
+            raise NotFound("Knowledge base not found.")
+        rows = db.document_excerpts(kb_id)
+        for row in rows:
+            if row["excerpt"]:
+                continue
+            chunks = vectors.document_start(current["collection"], row["id"], summaries.BACKFILL_CHUNKS)
+            row["excerpt"] = summaries.from_chunks(chunks)
+            if row["excerpt"]:
+                db.set_excerpt(kb_id, row["id"], row["excerpt"])
+        text, names = summaries.combine([(row["filename"], row["excerpt"]) for row in rows])
+        db.update_kb(kb_id, {"summary": text, "summary_docs": json.dumps(names)})
+        return db.get_kb(kb_id)
+
+
+def _refresh_summary_quietly(kb_id: str) -> None:
+    """The document is already stored, so a summary problem must not fail the upload or delete."""
+    try:
+        _refresh_summary(kb_id)
+    except Exception:
+        log.exception("Could not update the summary of knowledge base %s", kb_id)
 
 
 def _require_drive_access() -> None:

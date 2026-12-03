@@ -720,3 +720,4 @@ table.grid td.row-actions { white-space: nowrap; text-align: right; }
 table.grid td.row-actions button + button { margin-left: 0.35rem; }
 .fold-body .new-token { display: grid; gap: 0.6rem; margin: 0; }
 .fold-body .new-token > div { display: flex; }
+button.secondary.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }

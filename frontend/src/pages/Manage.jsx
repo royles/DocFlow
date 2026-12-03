@@ -328,7 +328,14 @@ export default function Manage({ id, user, admin, onChange }) {
             <input name="chunk_overlap" type="number" min={0} value={form.chunk_overlap} onChange={update} />
           </Field>
         </div>
-        <ChunkPreview chunkSize={form.chunk_size} chunkOverlap={form.chunk_overlap} />
+        <ChunkPreview
+          chunkSize={form.chunk_size}
+          chunkOverlap={form.chunk_overlap}
+          forBase
+          summary={kb.summary || ""}
+          sources={kb.summary_documents || []}
+          documentCount={documents.length}
+        />
         {user?.username ? (
           <Sharing
             noun="knowledge base"

@@ -106,6 +106,27 @@ def neighbours(collection: str, wanted: dict[str, list[int]]) -> list[dict]:
     return sorted(found, key=lambda item: (item["filename"], item["chunk_index"]))
 
 
+def document_start(collection: str, document_id: str, count: int) -> list[dict]:
+    """The first `count` stored chunks of a document, with their offsets in the file's text."""
+    condition = Filter(
+        must=[
+            FieldCondition(key="document_id", match=MatchValue(value=document_id)),
+            FieldCondition(key="chunk_index", match=MatchAny(any=list(range(count)))),
+        ]
+    )
+    with _lock:
+        points, _ = _qdrant().scroll(collection_name=collection, scroll_filter=condition, limit=count, with_payload=True)
+    return [
+        {
+            "chunk_index": (point.payload or {}).get("chunk_index", 0),
+            "char_start": (point.payload or {}).get("char_start"),
+            "char_end": (point.payload or {}).get("char_end"),
+            "text": (point.payload or {}).get("text", ""),
+        }
+        for point in points
+    ]
+
+
 def _hit(payload: dict) -> dict:
     """A stored chunk as the app passes it around, with where it sits in its file when known."""
     where = {key: payload[key] for key in ("page_start", "page_end", "line_start", "line_end") if key in payload}

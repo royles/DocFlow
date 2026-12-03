@@ -19,8 +19,22 @@ function segments(text, chunks) {
   return pieces
 }
 
-export default function ChunkPreview({ chunkSize, chunkOverlap }) {
-  const [sample, setSample] = useState(null)
+const SOURCE_NAMES = 4
+
+function describeSources(names, total) {
+  if (!names.length) return ""
+  const shown = names.slice(0, SOURCE_NAMES).join(", ")
+  const more = names.length > SOURCE_NAMES ? ` and ${names.length - SOURCE_NAMES} more` : ""
+  const left = total > names.length ? ` ${total - names.length} older ${total - names.length === 1 ? "document does" : "documents do"} not fit.` : ""
+  return `${shown}${more}.${left}`
+}
+
+// With a summary, the preview shows the knowledge base's own documents: the first 500 words of
+// each, combined. It follows the summary as documents are loaded, until a different text is chosen.
+export default function ChunkPreview({ chunkSize, chunkOverlap, forBase = false, summary = "", sources = [], documentCount = 0 }) {
+  const [mode, setMode] = useState(summary ? "documents" : "builtin")
+  const [chosen, setChosen] = useState(false)
+  const [sample, setSample] = useState(summary ? { text: summary, source: "documents", note: "" } : null)
   const [layout, setLayout] = useState(null)
   const [error, setError] = useState("")
   const [loading, setLoading] = useState("")
@@ -38,10 +52,28 @@ export default function ChunkPreview({ chunkSize, chunkOverlap }) {
     }
   }
 
+  function choose(next) {
+    setChosen(true)
+    setMode(next)
+    if (next === "documents") setSample({ text: summary, source: "documents", note: "" })
+    else loadSample(next === "llm")
+  }
+
   useEffect(() => {
-    loadSample(false)
     api.getModels().then((models) => setLlm(models.llm))
   }, [])
+
+  useEffect(() => {
+    if (summary && (mode === "documents" || !chosen)) {
+      setMode("documents")
+      setSample({ text: summary, source: "documents", note: "" })
+    } else if (!summary && mode === "documents") {
+      setMode("builtin")
+      loadSample(false)
+    } else if (!summary && !sample) {
+      loadSample(false)
+    }
+  }, [summary])
 
   useEffect(() => {
     if (!sample) return undefined
@@ -72,27 +104,41 @@ export default function ChunkPreview({ chunkSize, chunkOverlap }) {
   }
 
   const hasLlm = llm && llm.provider !== "none"
+  const offersDocuments = summary !== "" || mode === "documents"
 
   return (
     <section className="preview">
       <div className="preview-head">
         <h3>Chunk preview</h3>
         <div className="row">
+          {offersDocuments ? (
+            <button type="button" className={`secondary small${mode === "documents" ? " on" : ""}`} onClick={() => choose("documents")} disabled={Boolean(loading) || !summary}>
+              Your documents
+            </button>
+          ) : null}
           {hasLlm ? (
-            <button type="button" className="secondary small" onClick={() => loadSample(true)} disabled={Boolean(loading)}>
+            <button type="button" className="secondary small" onClick={() => choose("llm")} disabled={Boolean(loading)}>
               {loading === "llm" ? "Writing…" : `Write with ${llm.model}`}
             </button>
           ) : null}
-          <button type="button" className="secondary small" onClick={() => loadSample(false)} disabled={Boolean(loading)}>
+          <button type="button" className="secondary small" onClick={() => choose("builtin")} disabled={Boolean(loading)}>
             Built-in text
           </button>
         </div>
       </div>
-      <p className="hint">
-        About 500 words describing the RAG process
-        {sample?.source === "llm" ? `, written by ${sample.model}` : ""}. Change the chunk size or overlap to see
-        where the cuts fall.
-      </p>
+      {sample?.source === "documents" ? (
+        <p className="hint">
+          The first 500 words of each document loaded, combined: {describeSources(sources, documentCount)} It updates as
+          documents are loaded. Change the chunk size or overlap to see where the cuts fall.
+        </p>
+      ) : (
+        <p className="hint">
+          About 500 words describing the RAG process
+          {sample?.source === "llm" ? `, written by ${sample.model}` : ""}.{" "}
+          {forBase && documentCount === 0 ? "Load a document and this shows its first 500 words instead. " : ""}
+          Change the chunk size or overlap to see where the cuts fall.
+        </p>
+      )}
       {sample?.note ? <p className="hint">{sample.note}</p> : null}
       {error ? <p className="banner">{error}</p> : null}
       {layout && !error ? <Boundaries layout={layout} /> : null}

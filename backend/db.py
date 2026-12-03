@@ -16,6 +16,8 @@ from backend.errors import Forbidden
 from backend.settings import data_dir
 
 _KB_COLUMNS = (
+    "summary",
+    "summary_docs",
     "name",
     "description",
     "chunk_size",
@@ -155,6 +157,10 @@ def _init(conn: sqlite3.Connection) -> None:
     _add_column(conn, "interactions", "conversation_id TEXT")
     _add_column(conn, "interactions", "followups TEXT")
     _add_column(conn, "documents", "source_url TEXT NOT NULL DEFAULT ''")
+    # The first 500 words of each document, and the summary of them kept with the knowledge base.
+    _add_column(conn, "documents", "excerpt TEXT NOT NULL DEFAULT ''")
+    _add_column(conn, "knowledge_bases", "summary TEXT NOT NULL DEFAULT ''")
+    _add_column(conn, "knowledge_bases", "summary_docs TEXT NOT NULL DEFAULT '[]'")
     # Who asked: the signed-in user, or '' from before sign-in or with it turned off.
     _add_column(conn, "interactions", "username TEXT NOT NULL DEFAULT ''")
     _add_column(conn, "conversations", "username TEXT NOT NULL DEFAULT ''")
@@ -299,6 +305,21 @@ def list_documents(kb_id: str) -> list[dict[str, Any]]:
             (kb_id, *params),
         ).fetchall()
     return [dict(row) for row in rows]
+
+
+def document_excerpts(kb_id: str) -> list[dict[str, Any]]:
+    """Every document's id, name and stored excerpt, oldest first."""
+    with connection() as conn:
+        rows = conn.execute(
+            "SELECT id, filename, excerpt FROM documents WHERE kb_id = ? ORDER BY created_at, rowid", (kb_id,)
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def set_excerpt(kb_id: str, doc_id: str, excerpt: str) -> None:
+    owned, params = _owned_kb(kb_id)
+    with connection() as conn:
+        conn.execute(f"UPDATE documents SET excerpt = ? WHERE kb_id = ? AND id = ? AND {owned}", (excerpt, kb_id, doc_id, *params))
 
 
 def delete_document(kb_id: str, doc_id: str) -> bool:
