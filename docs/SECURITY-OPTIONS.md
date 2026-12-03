@@ -1,6 +1,6 @@
-# Securing DocFlow and ChartFlow
+# Securing DocFlow
 
-This document is the same in both repositories. [DocFlow](https://github.com/royles/RAGFramework) and [ChartFlow](https://github.com/royles/ChartFramework) share one architecture, so one security design should cover both. It sets out the options that were compared, then the [decision](#decision) and what was built.
+This document describes how DocFlow is secured. It sets out the options that were compared, then the [decision](#decision) and what was built.
 
 ## Three ways in, one process
 
@@ -17,7 +17,7 @@ flowchart LR
   people[People] --> ux["UX: browser session"]
   automation[Automation] --> api["REST: /api"]
   agents[Agents] --> mcp["MCP: /mcp"]
-  ux --> authLayer[SharedAuthLayer]
+  ux --> authLayer[AuthLayer]
   api --> authLayer
   mcp --> authLayer
   authLayer --> authz["Roles and scopes"]
@@ -27,7 +27,7 @@ flowchart LR
 
 All three already end in the same functions in `backend/service.py`. That is the right place to enforce one policy: authenticate at the edge of the process, turn every caller into the same `Principal` (who, which roles or scopes, which surface), and check it before each service call.
 
-### Where both apps were before this work
+### Before this work
 
 - Sign-in comes from the Cloudera AI application proxy only. Inside the app every request is trusted the same way.
 - Admin pages (Models, Advanced, data source or Google Drive credentials) are open to anyone who can reach the app.
@@ -124,7 +124,7 @@ A gateway in front of the apps (Apache Knox, an API gateway, or oauth2-proxy) do
 
 ## Recommendation
 
-Build one pluggable auth layer, shared by both apps and selected with `AUTH_MODE`:
+Build one pluggable auth layer, selected with `AUTH_MODE`:
 
 - `platform`: Option 1 for people.
 - `apikey`: Option 2 for automation and agents.
@@ -173,14 +173,9 @@ MCP tools and REST routes declare the scope they need. The scopes are `read`, `q
 - Never forward a client's token to a warehouse, model or other API.
 - Treat tool output as untrusted input to the calling agent.
 
-**ChartFlow**
-
-- Connect with a read-only warehouse account. The SQL guard is a second line of defence, not the first.
-- As an advanced option, query as the end user, so warehouse row and column policies (Ranger) apply to each person. This can use Impala or Trino impersonation, or a token exchange for the user. A client's token must never be passed straight through.
-
 **DocFlow**
 
-- Add access control per knowledge base.
+- Enforce access per knowledge base (owner, and private or public) before any vector search.
 - Keep the SSRF guard on web import (`DOCFLOW_URL_ALLOW_PRIVATE` off by default).
 - Treat retrieved document text as untrusted, because a document can carry a prompt injection.
 - Keep Google Drive tokens per user with the read-only scope.
@@ -191,9 +186,9 @@ The answers that set the design:
 
 1. **Cloudera AI and other platforms.** So the apps do their own sign-in rather than relying on the Cloudera AI proxy, and the proxy header is an optional extra.
 2. **No identity provider yet.** So each app has its own users and acts as its own OAuth 2.1 authorization server for MCP. The token checks are written so an external provider can be added later without changing the rest of the app.
-3. **Independent.** Each repository carries its own copy of `backend/security/`, identical apart from `config.py` (the app name, the environment prefix and the admin-only routes), with its own `security.db`. Neither app needs the other. Each surface can be used on its own: a user can have MCP access without the web app, and so on.
+3. **Self-contained.** The security code is in `backend/security/`, with its own `security.db`, and needs nothing outside this app. `config.py` holds the app name, the environment prefix and the admin-only routes. Each surface can be used on its own: a user can have MCP access without the web app, and so on.
 4. **Roles by surface.** `ux`, `api` and `mcp` say where a user may connect, and `admin` allows the settings pages and user management.
-5. **Pass the user through MCP to the backend.** This matters most. The agent's user is carried from the MCP token into every tool call, and on a ChartFlow data source with do-as switched on, into the warehouse.
+5. **Pass the user through MCP to the backend.** This matters most. The agent's user is carried from the MCP token into every tool call, and and into the access checks on each knowledge base.
 6. **Separation of duty between users.** Knowledge bases and data sources have an owner and are private or public. Admins see and manage all of them; other users see their own and the public ones, and change only their own. Items from before this existed belong to the first admin and are public.
 
 ### What was built
@@ -214,8 +209,7 @@ flowchart LR
 - **REST API:** bearer tokens for the `api` audience, made on the Access page. They are random and stored as SHA-256 hashes, with an expiry, a last-used time and revocation. Admins can make them for service accounts that have no password.
 - **MCP:** bearer tokens for the `mcp` audience. They come either from MCP sign-in (Protected Resource Metadata, dynamic client registration, the authorization code flow with PKCE S256, resource indicators, and rotating refresh tokens) or from a token made on the Access page, for harnesses that can only send a fixed header.
 - **Identity in every call:** a middleware turns the token or session into a `Principal`. The tools and the service layer read it, so the same user is recorded in the audit log, owns the chats and answers, and is used for do-as.
-- **Do-as (ChartFlow):** per data source. Impala gets `impala.doas.user` on each session, and Trino gets `X-Trino-User`, while the data source's account authenticates. The caller's token is never forwarded, as the MCP specification requires; only the verified user name is passed, and only to a warehouse that has been told to trust the account for delegation.
-- **Ownership and sharing:** every knowledge base (DocFlow) and data source (ChartFlow) records its `owner` and a `visibility` of `private` or `public`. New ones are private to the user who made them.
+- **Ownership and sharing:** every knowledge base records its `owner` and a `visibility` of `private` or `public`. New ones are private to the user who made them.
 
   | | Admin | Owner | Another user |
   | --- | --- | --- | --- |
@@ -223,8 +217,8 @@ flowchart LR
   | Public item | See, use, change, delete, hand to another user | See, use, change, delete | See and use (ask, search, query, chart) |
 
   The rule is applied at three layers, so one mistake does not expose an item. The store puts it in the SQL of every catalog read and write (`security.visible_sql()` and `security.owned_sql()`), so a row the caller may not see is never returned or changed. The service and the REST API answer 404 for items the caller may not see and 403 for changes they may not make, and MCP tools return the same errors. The UI shows only what the API allows: settings and document or table changes appear only for items the user can change.
-- **The app's own credentials stay with admins.** Some sources sign in as the app rather than as anything the user typed: ChartFlow's `CDW_PASSWORD` and `CDW_JWT` fallbacks and Cloudera AI data connections, and DocFlow's Google Drive connection. Only data sources owned by an admin use them, and only admins can import from Google Drive, so a user cannot reach data through the app's identity. A public ChartFlow data source without do-as lets everyone query with its account; the form says so.
-- **DocFlow:** the same sign-in, roles, tokens, MCP OAuth and ownership. Qdrant has no per-user identity, so there is no do-as; access is decided per knowledge base by the rules above, before any vector search.
+- **The app's own connection stays with admins.** Google Drive is read with the app's own connection rather than anything the user typed, so only admins can import from it. A user cannot reach Drive through the app's identity.
+- **No do-as:** Qdrant has no per-user identity, so queries run under the app's own connection. Access is decided per knowledge base by the rules above, before any vector search.
 
 ### Identity provider suggestions, for later
 

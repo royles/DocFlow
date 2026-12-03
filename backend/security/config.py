@@ -1,7 +1,4 @@
-"""The names and rules that differ between the apps sharing this package.
-
-Everything else in `backend/security/` is identical in ChartFlow and DocFlow.
-"""
+"""Names and rules specific to DocFlow."""
 
 import re
 
