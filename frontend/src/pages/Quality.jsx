@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { api } from "../api"
+import { RerankScore } from "../components"
 import { Feedback, REASONS, ScoreChips, percent } from "../quality"
 
 const PAGE = 25
@@ -207,6 +208,12 @@ function Row({ item, onChange, onRefresh }) {
                   <li key={index}>
                     <small>
                       {citation.filename} · {citation.location ? `${citation.location} · ` : ""}chunk {citation.chunk_index}
+                      {citation.rerank_score !== undefined ? (
+                        <>
+                          {" · "}
+                          <RerankScore citations={detail.citations} index={index} model={shown.rerank_model} />
+                        </>
+                      ) : null}
                     </small>
                     <p>{citation.text}</p>
                   </li>

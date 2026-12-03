@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { api } from "../api"
-import { Icon } from "../components"
+import { Icon, RerankScore } from "../components"
 import { Feedback, Scores } from "../quality"
 import { Answer, Highlight, queryTerms } from "../lib/text"
 
@@ -471,7 +471,12 @@ function Passage({ turn, n, onSelect, onClose }) {
   const citations = turn.result.citations
   const item = citations[n - 1]
   const terms = queryTerms(turn.question)
-  const score = item.rerank_score !== undefined ? `re-rank ${item.rerank_score}` : `similarity ${item.score}`
+  const score =
+    item.rerank_score !== undefined ? (
+      <RerankScore citations={citations} index={n - 1} model={turn.result.rerank?.model} />
+    ) : (
+      `similarity ${item.score}`
+    )
   return (
     <aside className="passage" aria-label="Source passage">
       <header>

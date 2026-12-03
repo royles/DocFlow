@@ -1,3 +1,5 @@
+import { useId } from "react"
+
 export function Field({ label, hint, children }) {
   return (
     <label className="field">
@@ -92,6 +94,37 @@ export function SharingBadge({ item, me }) {
       <Icon name={item.visibility === "public" ? "globe" : "lock"} size={11} />
       {item.visibility === "public" ? "Public" : "Private"}
       {mine ? "" : ` · ${item.owner}`}
+    </span>
+  )
+}
+
+// A re-rank score with a tooltip listing the ranked passages behind it. `citations` are in
+// ranked order, which is also the order of the [1], [2] markers in an answer.
+export function RerankScore({ citations, index, model }) {
+  const id = useId()
+  const current = citations[index]
+  if (!current || current.rerank_score === undefined) return null
+  const ranked = citations.map((item, position) => ({ item, position })).filter(({ item }) => item.rerank_score !== undefined)
+  return (
+    <span className="rr" tabIndex={0} aria-describedby={id}>
+      re-rank {current.rerank_score}
+      <span className="rr-tip" role="tooltip" id={id}>
+        <b className="rr-title">Re-ranked results{model ? ` · ${model}` : ""}</b>
+        <ol>
+          {ranked.map(({ item, position }) => (
+            <li key={position} className={position === index ? "here" : ""}>
+              <span className="rr-n">[{position + 1}]</span>
+              <span className="rr-name">
+                {item.filename}
+                {item.location ? ` · ${item.location}` : ""} · chunk {item.chunk_index}
+              </span>
+              <span className="rr-score">{item.rerank_score}</span>
+              {item.score !== undefined ? <small>similarity {item.score}</small> : null}
+            </li>
+          ))}
+        </ol>
+        <span className="rr-note">Best first. The re-rank model scored these passages and dropped the rest.</span>
+      </span>
     </span>
   )
 }

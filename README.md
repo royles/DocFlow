@@ -86,6 +86,8 @@ One Google account is connected for the whole app, so anyone who can open DocFlo
 
 ## Quality: feedback, audit, and scores
 
+When a re-rank model is set, a passage's **re-rank score** (in the source panel, and in the cited passages on the Quality page) has a tooltip. Hover or focus the score to see every re-ranked passage in order, with its score and its vector similarity, and the current one highlighted. The numbers match the [1], [2] markers in the answer.
+
 Under each answer, **thumbs up/down** record a rating. A thumbs-down offers an optional reason (incorrect, incomplete, wrong sources, unclear, other) and a comment. Votes never change retrieval by themselves. They label real answers for people to review.
 
 Every answer is written to an **audit log** in `data/docflow.db` with the question, the answer, the cited passages, the models and chunk settings used, the source (UI, MCP, or API), and the time. Feedback is append-only: changing or withdrawing a vote adds an event, so the history is kept and the latest event is the current rating. The log outlives the knowledge base it came from. Set `DOCFLOW_AUDIT_RETENTION_DAYS` to delete older answers at startup (default `0`, keep everything).
