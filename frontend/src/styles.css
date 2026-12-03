@@ -688,3 +688,40 @@ table.grid tr.muted td { color: var(--muted); }
 .badge.private, .badge.public { display: inline-flex; align-items: center; gap: 0.25rem; vertical-align: middle; }
 .badge.public { background: var(--accent-soft); color: var(--accent); }
 .kb-list a .shared { flex: none; color: var(--muted); display: inline-flex; }
+
+/* Access page: full width, one section per fold, two text sizes, one spacing step */
+.workspace.access { max-width: none; }
+.access .section-head p { max-width: 64rem; }
+.panel.fold { padding: 0; }
+.fold > summary { display: flex; align-items: center; gap: 0.6rem; padding: 0.9rem 1.2rem; cursor: pointer; list-style: none; user-select: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary h2 { margin: 0; font-size: 1.05rem; }
+.fold > summary svg { flex: none; color: var(--muted); transition: transform 0.15s ease; }
+.fold[open] > summary svg { transform: rotate(90deg); }
+.fold > summary:hover h2 { color: var(--accent); }
+.fold-meta { margin-left: auto; font-size: 0.8rem; color: var(--muted); }
+.fold-body { display: grid; gap: 1rem; padding: 1rem 1.2rem 1.2rem; border-top: 1px solid var(--border); font-size: 0.88rem; }
+.fold-body p, .fold-body .hint, .fold-body h3, .fold-body table.grid, .fold-body form { margin: 0; }
+.fold-body .hint, .fold-body table.grid { font-size: 0.88rem; }
+.fold-body h3 { font-size: 0.95rem; }
+.fold-body .sub { display: grid; gap: 0.75rem; }
+.fold-body .sub + .sub, .fold-body table.grid + .sub { padding-top: 1rem; border-top: 1px solid var(--border); }
+.fold-body form:not(.sub) { display: grid; gap: 0.75rem; }
+.sub-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 20rem)); gap: 1rem; align-items: start; }
+.form-grid .field { margin: 0; }
+.fold-body .field > span { font-size: 0.88rem; }
+.fold-body .field small { font-size: 0.8rem; }
+.fold-body input:not([type="checkbox"]), .fold-body button { font-size: 0.88rem; }
+.fold-body button.small { font-size: 0.8rem; }
+.form-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; }
+.checks { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.1rem; }
+.checks-label { font-weight: 500; }
+.check { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0; cursor: pointer; }
+.check input { width: auto; margin: 0; }
+table.grid .center { text-align: center; }
+table.grid .nowrap { white-space: nowrap; }
+table.grid td.row-actions { white-space: nowrap; text-align: right; }
+table.grid td.row-actions button + button { margin-left: 0.35rem; }
+.fold-body .new-token { display: grid; gap: 0.6rem; margin: 0; }
+.fold-body .new-token > div { display: flex; }

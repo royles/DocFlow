@@ -10,11 +10,44 @@ const ROLE_HELP = {
 }
 
 const when = (seconds) => (seconds ? new Date(seconds * 1000).toLocaleString() : "never")
+const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`
+
+function Fold({ id, title, meta, defaultOpen = false, children }) {
+  const key = `access-fold:${id}`
+  const [open] = useState(() => {
+    const saved = window.localStorage.getItem(key)
+    return saved === null ? defaultOpen : saved === "open"
+  })
+  return (
+    <details className="panel fold" open={open} onToggle={(e) => window.localStorage.setItem(key, e.currentTarget.open ? "open" : "closed")}>
+      <summary>
+        <Icon name="chevronRight" />
+        <h2>{title}</h2>
+        {meta ? <span className="fold-meta">{meta}</span> : null}
+      </summary>
+      <div className="fold-body">{children}</div>
+    </details>
+  )
+}
+
+function Checks({ legend, options, checked, onToggle }) {
+  return (
+    <div className="checks" role="group" aria-label={legend}>
+      <span className="checks-label">{legend}</span>
+      {options.map((item) => (
+        <label key={item} className="check">
+          <input type="checkbox" checked={checked.includes(item)} onChange={() => onToggle(item)} />
+          {ROLE_HELP[item] || item}
+        </label>
+      ))}
+    </div>
+  )
+}
 
 export default function Access({ user }) {
   const auth = Boolean(user?.username)
   return (
-    <main className="workspace narrow">
+    <main className="workspace access">
       <div className="section-head">
         <h1>Access</h1>
         <p>
@@ -78,8 +111,7 @@ function Tokens({ user }) {
   const origin = window.location.origin
 
   return (
-    <section className="panel">
-      <h2>Tokens</h2>
+    <Fold id="tokens" title="Tokens" meta={count(tokens.length, "token")} defaultOpen>
       <p className="hint">
         MCP clients that support sign-in (OAuth) need no token: point them at <code>{origin}/mcp</code> and they open a sign-in
         page. For other clients and for automation, make a token here.
@@ -87,8 +119,9 @@ function Tokens({ user }) {
       {allowed.length === 0 ? (
         <p className="hint">Your account has neither the api nor the mcp role, so it cannot have tokens.</p>
       ) : (
-        <form onSubmit={create}>
-          <div className="row">
+        <form className="sub" onSubmit={create}>
+          <h3>Make a token</h3>
+          <div className="form-grid">
             <Field label="Name">
               <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Claude Desktop" maxLength={80} />
             </Field>
@@ -101,12 +134,8 @@ function Tokens({ user }) {
               </Field>
             ) : null}
           </div>
-          <div className="row">
-            {allowed.map((item) => (
-              <label key={item} className="inline-check">
-                <input type="checkbox" checked={audience.includes(item)} onChange={() => toggle(item)} /> {ROLE_HELP[item]}
-              </label>
-            ))}
+          <div className="form-foot">
+            <Checks legend="Use with" options={allowed} checked={audience} onToggle={toggle} />
             <button type="submit" disabled={audience.length === 0}>
               <Icon name="plus" /> Make token
             </button>
@@ -115,47 +144,52 @@ function Tokens({ user }) {
       )}
       {made ? <NewToken token={made} origin={origin} onClose={() => setMade(null)} /> : null}
       {error ? <p className="banner">{error}</p> : null}
-      {user.roles.includes("admin") ? (
-        <label className="inline-check">
-          <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Show everyone’s tokens
-        </label>
-      ) : null}
-      <table className="grid">
-        <thead>
-          <tr>
-            <th>Name</th>
-            {all ? <th>User</th> : null}
-            <th>For</th>
-            <th>Expires</th>
-            <th>Last used</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {tokens.map((token) => (
-            <tr key={token.id}>
-              <td>{token.kind === "access" ? `${token.client_name || "MCP client"} (signed in)` : token.name}</td>
-              {all ? <td>{token.username}</td> : null}
-              <td>{token.audience.join(", ")}</td>
-              <td>{when(token.expires_at)}</td>
-              <td>{when(token.last_used_at)}</td>
-              <td>
-                <button type="button" className="secondary small" onClick={() => revoke(token.id)}>
-                  Revoke
-                </button>
-              </td>
-            </tr>
-          ))}
-          {tokens.length === 0 ? (
-            <tr>
-              <td colSpan={all ? 6 : 5} className="muted">
-                No tokens.
-              </td>
-            </tr>
+      <div className="sub">
+        <div className="sub-head">
+          <h3>{all ? "Everyone’s tokens" : "Your tokens"}</h3>
+          {admin ? (
+            <label className="check">
+              <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Show everyone’s tokens
+            </label>
           ) : null}
-        </tbody>
-      </table>
-    </section>
+        </div>
+        <table className="grid">
+          <thead>
+            <tr>
+              <th>Name</th>
+              {all ? <th>User</th> : null}
+              <th>For</th>
+              <th>Expires</th>
+              <th>Last used</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {tokens.map((token) => (
+              <tr key={token.id}>
+                <td>{token.kind === "access" ? `${token.client_name || "MCP client"} (signed in)` : token.name}</td>
+                {all ? <td>{token.username}</td> : null}
+                <td>{token.audience.join(", ")}</td>
+                <td className="nowrap">{when(token.expires_at)}</td>
+                <td className="nowrap">{when(token.last_used_at)}</td>
+                <td className="row-actions">
+                  <button type="button" className="secondary small" onClick={() => revoke(token.id)}>
+                    Revoke
+                  </button>
+                </td>
+              </tr>
+            ))}
+            {tokens.length === 0 ? (
+              <tr>
+                <td colSpan={all ? 6 : 5} className="muted">
+                  No tokens.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+    </Fold>
   )
 }
 
@@ -184,9 +218,11 @@ function NewToken({ token, origin, onClose }) {
       {token.audience.includes("api") ? (
         <pre className="snippet-code">{`curl -H "Authorization: Bearer ${token.token}" ${origin}/api/knowledge-bases`}</pre>
       ) : null}
-      <button type="button" className="secondary" onClick={onClose}>
-        Done
-      </button>
+      <div>
+        <button type="button" className="secondary" onClick={onClose}>
+          Done
+        </button>
+      </div>
     </div>
   )
 }
@@ -221,8 +257,7 @@ function Users({ me }) {
   const flip = (list, item) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item])
 
   return (
-    <section className="panel">
-      <h2>Users</h2>
+    <Fold id="users" title="Users" meta={count(users.length, "user")}>
       <p className="hint">Roles say where a user may connect: the web app, the REST API, MCP, and whether they are an admin.</p>
       {error ? <p className="banner">{error}</p> : null}
       <table className="grid">
@@ -230,7 +265,9 @@ function Users({ me }) {
           <tr>
             <th>User</th>
             {roles.map((role) => (
-              <th key={role}>{ROLE_HELP[role] || role}</th>
+              <th key={role} className="center">
+                {ROLE_HELP[role] || role}
+              </th>
             ))}
             <th>Last sign-in</th>
             <th />
@@ -244,7 +281,7 @@ function Users({ me }) {
                 {user.disabled ? " (disabled)" : ""}
               </td>
               {roles.map((role) => (
-                <td key={role}>
+                <td key={role} className="center">
                   <input
                     type="checkbox"
                     aria-label={`${user.username}: ${role}`}
@@ -253,8 +290,8 @@ function Users({ me }) {
                   />
                 </td>
               ))}
-              <td>{when(user.last_login_at)}</td>
-              <td className="row">
+              <td className="nowrap">{when(user.last_login_at)}</td>
+              <td className="row-actions">
                 <button
                   type="button"
                   className="secondary small"
@@ -285,6 +322,7 @@ function Users({ me }) {
         </tbody>
       </table>
       <form
+        className="sub"
         onSubmit={(event) => {
           event.preventDefault()
           run(async () => {
@@ -294,7 +332,7 @@ function Users({ me }) {
         }}
       >
         <h3>Add a user</h3>
-        <div className="row">
+        <div className="form-grid">
           <Field label="User name" hint="Such as chris-royles. Answers and chats are recorded under this name.">
             <input value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} required />
           </Field>
@@ -302,19 +340,14 @@ function Users({ me }) {
             <input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete="new-password" />
           </Field>
         </div>
-        <div className="row">
-          {roles.map((role) => (
-            <label key={role} className="inline-check">
-              <input type="checkbox" checked={form.roles.includes(role)} onChange={() => setForm({ ...form, roles: flip(form.roles, role) })} />{" "}
-              {ROLE_HELP[role] || role}
-            </label>
-          ))}
+        <div className="form-foot">
+          <Checks legend="Roles" options={roles} checked={form.roles} onToggle={(role) => setForm({ ...form, roles: flip(form.roles, role) })} />
           <button type="submit">
             <Icon name="plus" /> Add user
           </button>
         </div>
       </form>
-    </section>
+    </Fold>
   )
 }
 
@@ -337,10 +370,9 @@ function Password() {
   }
 
   return (
-    <section className="panel">
-      <h2>Change your password</h2>
+    <Fold id="password" title="Change your password">
       <form onSubmit={submit}>
-        <div className="row">
+        <div className="form-grid">
           <Field label="Current password">
             <input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" required />
           </Field>
@@ -348,9 +380,11 @@ function Password() {
             <input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" required />
           </Field>
         </div>
-        <button type="submit">Change password</button>
+        <div className="form-foot">
+          <button type="submit">Change password</button>
+        </div>
         {message ? <p className="hint">{message}</p> : null}
       </form>
-    </section>
+    </Fold>
   )
 }
