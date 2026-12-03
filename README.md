@@ -2,6 +2,8 @@
 
 Knowledge bases for Cloudera AI. Create a base, choose how documents are split, and search them with Qdrant. Ask from the React UI, the REST API, or MCP. The same retrieval function answers all three.
 
+DocFlow was previously called RAGFlow. It is not related to, derived from or affiliated with [RAGFlow by InfiniFlow](https://github.com/infiniflow/ragflow), and does not use its code. It is an independent retrieval-augmented generation (RAG) application built on the open-source projects listed under [Built with](#built-with). Its sibling project, [ChartFlow](https://github.com/royles/ChartFramework), uses the same architecture to answer questions with charts from a data warehouse.
+
 Models are optional. Without any, the app embeds text locally and returns the matching passages. The **Models** page connects AWS Bedrock or any OpenAI client API server and sets an LLM, an embedding model, and a re-rank model.
 
 ## What you can configure
@@ -168,6 +170,27 @@ On Cloudera AI the process binds to loopback and the platform proxies the public
 ```
 
 Use the application URL instead of loopback for a client outside the runtime.
+
+## Built with
+
+DocFlow is built on these open-source projects. Each keeps its own licence.
+
+| Project | Used for | Licence |
+| --- | --- | --- |
+| [FastAPI](https://github.com/fastapi/fastapi) | REST API and serving the UI | MIT |
+| [Uvicorn](https://github.com/encode/uvicorn) | ASGI server | BSD-3-Clause |
+| [Qdrant](https://github.com/qdrant/qdrant) and [qdrant-client](https://github.com/qdrant/qdrant-client) | Vector index, embedded or on a server | Apache-2.0 |
+| [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) | The `/mcp` endpoint (Streamable HTTP) | MIT |
+| [pypdf](https://github.com/py-pdf/pypdf) | Text from PDF files | BSD-3-Clause |
+| [python-docx](https://github.com/python-openxml/python-docx) | Text from Word files | MIT |
+| [boto3](https://github.com/boto/boto3) | AWS Bedrock models | Apache-2.0 |
+| [OpenAI Python SDK](https://github.com/openai/openai-python) | OpenAI client API servers (OpenAI, Azure OpenAI, vLLM, Ollama) | Apache-2.0 |
+| [HTTPX](https://github.com/encode/httpx) | Web import, Google Drive and re-rank calls | BSD-3-Clause |
+| [python-multipart](https://github.com/Kludex/python-multipart) | File uploads | Apache-2.0 |
+| [React](https://github.com/facebook/react) | User interface | MIT |
+| [Vite](https://github.com/vitejs/vite) | UI build | MIT |
+
+The retrieval pipeline (chunking, embedding, re-ranking, grounded answers and the judge) is DocFlow's own code. It is designed to run as a [Cloudera AI](https://docs.cloudera.com/machine-learning/cloud/index.html) application.
 
 ## Tests
 
