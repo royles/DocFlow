@@ -1,9 +1,14 @@
+let csrf = ""
+export const setCsrf = (value) => {
+  csrf = value || ""
+}
+
 async function request(path, options = {}) {
-  const init = { ...options }
-  if (!(options.body instanceof FormData)) {
-    init.headers = { "Content-Type": "application/json", ...(options.headers || {}) }
-  }
-  const response = await fetch(path, init)
+  const headers = { ...(options.headers || {}) }
+  if (!(options.body instanceof FormData)) headers["Content-Type"] = "application/json"
+  if (csrf && options.method && options.method !== "GET") headers["X-CSRF-Token"] = csrf
+  const response = await fetch(path, { ...options, headers, credentials: "same-origin" })
+  if (response.status === 401 && !path.startsWith("/api/auth/")) window.dispatchEvent(new Event("docflow:signed-out"))
   if (response.status === 204) return null
   const text = await response.text()
   const body = text ? JSON.parse(text) : null
@@ -49,6 +54,7 @@ export const api = {
       const xhr = new XMLHttpRequest()
       xhr.open("POST", `/api/knowledge-bases/${id}/documents`)
       if (uploadId) xhr.setRequestHeader("X-Upload-Id", uploadId)
+      if (csrf) xhr.setRequestHeader("X-CSRF-Token", csrf)
       xhr.upload.onprogress = (event) => event.lengthComputable && onProgress?.(event.loaded / event.total)
       xhr.upload.onload = () => onProgress?.(1)
       xhr.onerror = () => reject(new Error("The upload could not reach the server."))
@@ -94,4 +100,19 @@ export const api = {
     request(`/api/interactions/${id}/feedback`, { method: "POST", body: JSON.stringify(payload) }),
   scoreInteraction: (id) => request(`/api/interactions/${id}/score`, { method: "POST" }),
   audit: (params) => request(`/api/audit?${new URLSearchParams(params)}`),
+  session: () => request("/api/auth/session"),
+  login: (username, password) => request("/api/auth/login", json("POST", { username, password })),
+  logout: () => request("/api/auth/logout", { method: "POST" }),
+  changePassword: (current, next) => request("/api/auth/password", json("POST", { current, new: next })),
+  users: () => request("/api/auth/users"),
+  createUser: (payload) => request("/api/auth/users", json("POST", payload)),
+  updateUser: (name, payload) => request(`/api/auth/users/${encodeURIComponent(name)}`, json("PATCH", payload)),
+  deleteUser: (name) => request(`/api/auth/users/${encodeURIComponent(name)}`, { method: "DELETE" }),
+  tokens: (all = false) => request(`/api/auth/tokens${all ? "?all=true" : ""}`),
+  createToken: (payload) => request("/api/auth/tokens", json("POST", payload)),
+  revokeToken: (id) => request(`/api/auth/tokens/${id}`, { method: "DELETE" }),
+}
+
+function json(method, payload) {
+  return { method, body: JSON.stringify(payload) }
 }

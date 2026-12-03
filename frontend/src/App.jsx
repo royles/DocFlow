@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react"
-import { api } from "./api"
+import { api, setCsrf } from "./api"
 import { Icon } from "./components"
+import Access from "./pages/Access"
 import Agents from "./pages/Agents"
 import Advanced from "./pages/Advanced"
 import Chat from "./pages/Chat"
 import Google from "./pages/Google"
+import Login from "./pages/Login"
 import Manage from "./pages/Manage"
 import Models from "./pages/Models"
 import NewKnowledgeBase from "./pages/NewKnowledgeBase"
@@ -22,13 +24,38 @@ function readRoute() {
   if (hash === "/quality") return { name: "quality" }
   if (hash === "/google") return { name: "google" }
   if (hash === "/advanced") return { name: "advanced" }
+  if (hash === "/access") return { name: "access" }
   return { name: "home" }
 }
 
 export default function App() {
+  const [session, setSession] = useState(null)
+
+  const adopt = useCallback((reply) => {
+    setCsrf(reply?.csrf)
+    setSession(reply)
+  }, [])
+
+  useEffect(() => {
+    api
+      .session()
+      .then(adopt)
+      .catch(() => adopt({ auth: true, user: null }))
+    const signedOut = () => adopt({ auth: true, user: null })
+    window.addEventListener("docflow:signed-out", signedOut)
+    return () => window.removeEventListener("docflow:signed-out", signedOut)
+  }, [adopt])
+
+  if (session === null) return null
+  if (session.auth && !session.user) return <Login onSignedIn={adopt} />
+  return <Workspace user={session.user} auth={session.auth} onSignOut={() => api.logout().finally(() => adopt({ auth: true, user: null }))} />
+}
+
+function Workspace({ user, auth, onSignOut }) {
   const [route, setRoute] = useState(readRoute)
   const [bases, setBases] = useState([])
   const [loaded, setLoaded] = useState(false)
+  const admin = user.roles.includes("admin")
 
   const refresh = useCallback(
     () =>
@@ -55,6 +82,14 @@ export default function App() {
   }, [route, loaded, bases])
 
   const activeKb = route.name === "chat" || route.name === "manage" ? route.id : null
+  const foot = [
+    admin ? ["quality", "gauge", "Quality"] : null,
+    admin ? ["models", "cpu", "Models"] : null,
+    admin ? ["google", "drive", "Google Drive"] : null,
+    admin ? ["advanced", "sliders", "Advanced"] : null,
+    ["agents", "plug", "Agents (MCP)"],
+    ["access", "gear", "Access"],
+  ].filter(Boolean)
 
   return (
     <div className="app">
@@ -63,9 +98,11 @@ export default function App() {
           <span className="logo" aria-hidden="true" />
           DocFlow
         </a>
-        <a className="button new" href="#/new">
-          <Icon name="plus" /> New knowledge base
-        </a>
+        {admin ? (
+          <a className="button new" href="#/new">
+            <Icon name="plus" /> New knowledge base
+          </a>
+        ) : null}
         <p className="label">Knowledge bases</p>
         <nav className="kb-list" aria-label="Knowledge bases">
           {bases.map((item) => (
@@ -78,56 +115,48 @@ export default function App() {
           {loaded && bases.length === 0 ? <p className="muted small-note">None yet</p> : null}
         </nav>
         <nav className="foot" aria-label="Settings">
-          <a href="#/quality" aria-current={route.name === "quality" ? "page" : undefined}>
-            <Icon name="gauge" size={15} />
-            <span>Quality</span>
-          </a>
-          <a href="#/models" aria-current={route.name === "models" ? "page" : undefined}>
-            <Icon name="cpu" size={15} />
-            <span>Models</span>
-          </a>
-          <a href="#/google" aria-current={route.name === "google" ? "page" : undefined}>
-            <Icon name="drive" size={15} />
-            <span>Google Drive</span>
-          </a>
-          <a href="#/advanced" aria-current={route.name === "advanced" ? "page" : undefined}>
-            <Icon name="sliders" size={15} />
-            <span>Advanced</span>
-          </a>
-          <a href="#/agents" aria-current={route.name === "agents" ? "page" : undefined}>
-            <Icon name="plug" size={15} />
-            <span>Agents (MCP)</span>
-          </a>
+          {foot.map(([name, icon, label]) => (
+            <a key={name} href={`#/${name}`} aria-current={route.name === name ? "page" : undefined}>
+              <Icon name={icon} size={15} />
+              <span>{label}</span>
+            </a>
+          ))}
+          {auth ? (
+            <button type="button" className="signout" onClick={onSignOut} title="Sign out">
+              <span>{user.username}</span>
+              <small>Sign out</small>
+            </button>
+          ) : null}
         </nav>
       </aside>
       <div className="stage">
-        {route.name === "chat" ? <Chat key={route.id} id={route.id} /> : null}
-        {route.name === "manage" ? (
+        {route.name === "chat" ? <Chat key={route.id} id={route.id} admin={admin} /> : null}
+        {route.name === "manage" && admin ? (
           <div className="page">
             <Manage key={route.id} id={route.id} onChange={refresh} />
           </div>
         ) : null}
-        {route.name === "new" ? (
+        {route.name === "new" && admin ? (
           <div className="page">
             <NewKnowledgeBase onChange={refresh} />
           </div>
         ) : null}
-        {route.name === "models" ? (
+        {route.name === "models" && admin ? (
           <div className="page">
             <Models />
           </div>
         ) : null}
-        {route.name === "quality" ? (
+        {route.name === "quality" && admin ? (
           <div className="page">
             <Quality bases={bases} />
           </div>
         ) : null}
-        {route.name === "google" ? (
+        {route.name === "google" && admin ? (
           <div className="page">
             <Google />
           </div>
         ) : null}
-        {route.name === "advanced" ? (
+        {route.name === "advanced" && admin ? (
           <div className="page">
             <Advanced />
           </div>
@@ -137,9 +166,14 @@ export default function App() {
             <Agents />
           </div>
         ) : null}
+        {route.name === "access" ? (
+          <div className="page">
+            <Access user={user} />
+          </div>
+        ) : null}
         {route.name === "home" && loaded && bases.length === 0 ? (
           <div className="page">
-            <NewKnowledgeBase welcome onChange={refresh} />
+            {admin ? <NewKnowledgeBase welcome onChange={refresh} /> : <p className="banner">No knowledge bases yet. Ask an admin to add one.</p>}
           </div>
         ) : null}
       </div>

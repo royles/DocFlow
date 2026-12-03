@@ -13,6 +13,16 @@ environment_variables:
     default: "data"
     description: Directory for the SQLite catalog and the embedded Qdrant index.
     required: false
+  DOCFLOW_ADMIN_PASSWORD:
+    default: ""
+    description: >
+      Password for the first admin user, created on the first start. Leave empty to
+      have one generated and printed to the application log once. Change it after signing in.
+    required: false
+  DOCFLOW_AUTH:
+    default: "on"
+    description: Sign-in for the web app, REST API and MCP. Set off only for local development.
+    required: false
   QDRANT_URL:
     default: ""
     description: Optional Qdrant server URL. Leave empty to use the embedded index.

@@ -37,6 +37,15 @@ export default function Agents() {
     "docflow": { "url": "${window.location.origin}${agent.mcp_path}" }
   }
 }`}</pre>
+          <p className="hint">
+            Every MCP request carries a user. Clients that support MCP sign-in (OAuth) open a sign-in page the first time they
+            connect; others send a token from the <a href="#/access">Access</a> page as <code>Authorization: Bearer …</code>.
+            Answers are then recorded under that user.
+          </p>
+          <p className="hint">
+            On Cloudera AI, set the application to allow unauthenticated access so external agents can reach it; DocFlow then
+            does the sign-in itself. If the host name is rejected, add it under Allowed hosts for /mcp on the Advanced page.
+          </p>
         </section>
       ) : null}
     </main>

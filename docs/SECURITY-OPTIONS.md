@@ -1,6 +1,6 @@
 # Securing DocFlow and ChartFlow
 
-This document is the same in both repositories. [DocFlow](https://github.com/royles/RAGFramework) and [ChartFlow](https://github.com/royles/ChartFramework) share one architecture, so one security design should cover both. It sets out the options and a recommendation. Nothing here is implemented yet; the decisions at the end come first.
+This document is the same in both repositories. [DocFlow](https://github.com/royles/RAGFramework) and [ChartFlow](https://github.com/royles/ChartFramework) share one architecture, so one security design should cover both. It sets out the options that were compared, then the [decision](#decision) and what was built.
 
 ## Three ways in, one process
 
@@ -27,7 +27,7 @@ flowchart LR
 
 All three already end in the same functions in `backend/service.py`. That is the right place to enforce one policy: authenticate at the edge of the process, turn every caller into the same `Principal` (who, which roles or scopes, which surface), and check it before each service call.
 
-### Where both apps are today
+### Where both apps were before this work
 
 - Sign-in comes from the Cloudera AI application proxy only. Inside the app every request is trusted the same way.
 - Admin pages (Models, Advanced, data source or Google Drive credentials) are open to anyone who can reach the app.
@@ -185,9 +185,46 @@ MCP tools and REST routes declare the scope they need. The scopes are `read`, `q
 - Treat retrieved document text as untrusted, because a document can carry a prompt injection.
 - Keep Google Drive tokens per user with the read-only scope.
 
-## Decisions needed before implementing
+## Decision
 
-1. **Deployment target:** Cloudera AI only, or portable to other platforms as well. This decides whether `platform` mode is enough for people.
-2. **Identity provider** for OIDC and OAuth (Entra ID, Okta, Keycloak, CDP or other), and whether it supports Client ID Metadata Documents or dynamic client registration for MCP clients.
-3. **How the shared module is shared:** copied into each repo as `backend/security/` with identical tests, or published once as a small package that both apps install.
-4. **Groups to roles:** which identity-provider or CDP groups map to `viewer`, `analyst` and `admin`.
+The answers that set the design:
+
+1. **Cloudera AI and other platforms.** So the apps do their own sign-in rather than relying on the Cloudera AI proxy, and the proxy header is an optional extra.
+2. **No identity provider yet.** So each app has its own users and acts as its own OAuth 2.1 authorization server for MCP. The token checks are written so an external provider can be added later without changing the rest of the app.
+3. **Independent.** Each repository carries its own copy of `backend/security/`, identical apart from `config.py` (the app name, the environment prefix and the admin-only routes), with its own `security.db`. Neither app needs the other. Each surface can be used on its own: a user can have MCP access without the web app, and so on.
+4. **Roles by surface.** `ux`, `api` and `mcp` say where a user may connect, and `admin` allows the settings pages and user management.
+5. **Pass the user through MCP to the backend.** This matters most. The agent's user is carried from the MCP token into every tool call, and on a ChartFlow data source with do-as switched on, into the warehouse.
+
+### What was built
+
+```mermaid
+flowchart LR
+  agent[AgentHarness] -->|"1. POST /mcp, no token"| mcp401["401 + resource_metadata"]
+  agent -->|"2. register, authorize, PKCE"| oauthServer["Built-in OAuth 2.1 server"]
+  person[Person] -->|"signs in on the app's page"| oauthServer
+  oauthServer -->|"3. access token, audience mcp"| agent
+  agent -->|"4. Bearer token"| middleware[SecurityMiddleware]
+  middleware -->|"Principal chris-royles"| tools["MCP tools"]
+  tools --> service["backend/service.py"]
+  service -->|"service account + do-as user"| warehouse["Impala or Trino"]
+```
+
+- **Web app:** user name and password (scrypt hashes), an HttpOnly SameSite session cookie, a CSRF token on every change, and lockout after repeated failures.
+- **REST API:** bearer tokens for the `api` audience, made on the Access page. They are random and stored as SHA-256 hashes, with an expiry, a last-used time and revocation. Admins can make them for service accounts that have no password.
+- **MCP:** bearer tokens for the `mcp` audience. They come either from MCP sign-in (Protected Resource Metadata, dynamic client registration, the authorization code flow with PKCE S256, resource indicators, and rotating refresh tokens) or from a token made on the Access page, for harnesses that can only send a fixed header.
+- **Identity in every call:** a middleware turns the token or session into a `Principal`. The tools and the service layer read it, so the same user is recorded in the audit log, owns the chats and answers, and is used for do-as.
+- **Do-as (ChartFlow):** per data source. Impala gets `impala.doas.user` on each session, and Trino gets `X-Trino-User`, while the data source's account authenticates. The caller's token is never forwarded, as the MCP specification requires; only the verified user name is passed, and only to a warehouse that has been told to trust the account for delegation.
+- **DocFlow:** the same sign-in, roles, tokens and MCP OAuth. Its backend, Qdrant, has no per-user identity, so there is no do-as yet. Access control per knowledge base is the next step there.
+
+### Identity provider suggestions, for later
+
+Nothing has to be added now. When single sign-on or central offboarding is wanted:
+
+| Option | Fits when | Notes |
+| --- | --- | --- |
+| Cloudera AI proxy header | People already sign in to CDP | Set `<PREFIX>_TRUSTED_USER_HEADER`. Covers the web app only; agents keep using MCP sign-in or tokens. |
+| [Keycloak](https://www.keycloak.org/) | You want to run your own, open source | Supports dynamic client registration, which suits MCP clients. It can federate LDAP or Active Directory. |
+| Microsoft Entra ID | The organisation uses Microsoft 365 | Strong for people. MCP clients need a registered app, because Entra does not offer open dynamic registration. |
+| Okta, Auth0 or Ping | Already licensed | Dynamic registration is available on some plans. |
+
+Moving to one of these means checking its JWTs in `backend/security/middleware.py` (issuer, audience = this app's `/mcp` or `/api`, expiry, scopes) and pointing the protected-resource metadata at it. The roles, the `Principal`, ownership and do-as stay as they are.

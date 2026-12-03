@@ -169,11 +169,33 @@ On Cloudera AI the process binds to loopback and the platform proxies the public
 }
 ```
 
-Use the application URL instead of loopback for a client outside the runtime.
+Use the application URL instead of loopback for a client outside the runtime. Every MCP request carries a user (see [Security](#security)). Clients that support MCP sign-in only need the URL above and open a sign-in page the first time. Other clients send a token made on the **Access** page:
+
+```json
+{ "mcpServers": { "docflow": { "url": "https://<your-app-url>/mcp", "headers": { "Authorization": "Bearer df_pat_..." } } } }
+```
 
 ## Security
 
-The app relies on the Cloudera AI application proxy for sign-in. [docs/SECURITY-OPTIONS.md](docs/SECURITY-OPTIONS.md) compares the options for securing the UX, the REST API and MCP, shared with ChartFlow.
+DocFlow signs in every caller itself, so it works the same on Cloudera AI and elsewhere, with no identity provider to run. The code is in `backend/security/`, which is the same in ChartFlow apart from `config.py`.
+
+| Surface | Who | How they sign in |
+| --- | --- | --- |
+| Web app | People | User name and password. The browser gets an HttpOnly, SameSite session cookie, and every change carries a CSRF token. |
+| REST API `/api` | Automation | `Authorization: Bearer` with a token for `api`. |
+| MCP `/mcp` | Agents and agent harnesses | `Authorization: Bearer` with a token for `mcp`: either from MCP sign-in (OAuth 2.1, below) or a token made on the Access page. |
+
+**Roles.** Each user has any of `ux`, `api` and `mcp`, which say where they may connect, and `admin`, which allows Models, Advanced, Google Drive, Quality, knowledge base and document changes, and user management. Everyone else can search, ask, chat and rate answers. A token works only on the surface it was made for, so an MCP token cannot call the REST API. Session cookies are never accepted by `/mcp`.
+
+**MCP sign-in.** DocFlow is its own OAuth 2.1 authorization server, following the MCP Authorization specification. `/mcp` answers 401 with `WWW-Authenticate` pointing at `/.well-known/oauth-protected-resource/mcp` (RFC 9728). The client registers itself (RFC 7591), the person signs in on DocFlow's page, and the client receives a one-hour access token for `mcp` (PKCE S256, RFC 8707 resource) and a refresh token that rotates on every use. Tokens are random, stored only as hashes, and can be revoked on the Access page. They are never passed on to Qdrant or a model.
+
+**Who asked.** Every tool call and request runs as the user behind it: the person in the web app, the token's owner on the API, or the user who signed in the agent over MCP. Answers and chats belong to that user, so one user cannot read or rate another's; admins see every answer on the Quality page, which records who asked. Per-knowledge-base access lists are a later step (see the security document).
+
+**First start.** With no users yet, DocFlow creates `admin` with `DOCFLOW_ADMIN_PASSWORD`, or a generated password printed to the application log once. Sign in and change it, then add users on the Access page. On Cloudera AI, set the application to allow unauthenticated access if external agents must reach it; DocFlow then does the sign-in itself.
+
+**Single sign-on (optional).** Behind a reverse proxy that signs people in and sets a header such as `Remote-User`, set `DOCFLOW_TRUSTED_USER_HEADER` to that header name. Only do this when the app can be reached through that proxy alone. `DOCFLOW_AUTH=off` turns sign-in off for local development.
+
+[docs/SECURITY-OPTIONS.md](docs/SECURITY-OPTIONS.md) has the options that were compared, the choice made, and when to add an external identity provider.
 
 ## Built with
 

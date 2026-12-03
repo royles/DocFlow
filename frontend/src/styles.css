@@ -659,3 +659,20 @@ button.score:disabled { cursor: default; }
 .tabs button.on { background: var(--surface); color: var(--text); border-color: var(--border-strong); }
 .tabs .close { margin-left: auto; }
 .source-link { color: var(--muted); font-size: 0.78rem; word-break: break-all; }
+/* Sign-in and access */
+.login { min-height: 100vh; display: grid; place-items: center; padding: 1rem; background: var(--sunken); }
+.login form { width: min(24rem, 100%); }
+.login h1 { font-size: 1.3rem; margin: 0.5rem 0 1rem; }
+.login .brand { padding: 0; }
+.sidebar .foot .signout {
+  display: flex; align-items: baseline; gap: 0.5rem; width: 100%; margin-top: 0.3rem; padding: 0.4rem 0.6rem;
+  background: none; border: 0; border-radius: 6px; color: var(--muted); font: inherit; font-size: 0.85rem; cursor: pointer; text-align: left;
+}
+.sidebar .foot .signout span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.sidebar .foot .signout:hover { background: var(--sunken); }
+table.grid { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-size: 0.88rem; }
+table.grid th, table.grid td { text-align: left; padding: 0.4rem 0.5rem; border-top: 1px solid var(--border); vertical-align: middle; }
+table.grid th { font-weight: 500; color: var(--muted); border-top: 0; }
+table.grid tr.muted td { color: var(--muted); }
+.new-token { margin: 0.75rem 0; padding: 0.8rem 1rem; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent-soft); }
+.new-token .snippet-code { white-space: pre-wrap; word-break: break-all; }
