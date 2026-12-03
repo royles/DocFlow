@@ -25,7 +25,7 @@ export default function Login({ onSignedIn }) {
     <div className="login">
       <form className="panel" onSubmit={submit}>
         <p className="brand">
-          <span className="logo" aria-hidden="true" />
+          <img className="logo" src="favicon.svg" alt="" />
           DocFlow
         </p>
         <h1>Sign in</h1>

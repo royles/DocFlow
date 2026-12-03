@@ -95,7 +95,7 @@ function Workspace({ user, auth, onSignOut }) {
     <div className="app">
       <aside className="sidebar">
         <a className="brand" href="#/">
-          <span className="logo" aria-hidden="true" />
+          <img className="logo" src="favicon.svg" alt="" />
           DocFlow
         </a>
         <a className="button new" href="#/new">

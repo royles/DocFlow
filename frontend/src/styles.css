@@ -146,12 +146,7 @@ button.small { padding: 0.25rem 0.6rem; font-size: 0.8rem; }
   letter-spacing: -0.02em;
 }
 .brand:hover { text-decoration: none; }
-.logo {
-  width: 1.15rem;
-  height: 1.15rem;
-  border-radius: 5px;
-  background: linear-gradient(135deg, var(--accent), #06b6d4);
-}
+.logo { width: 1.35rem; height: 1.35rem; flex: none; }
 .sidebar .new { width: 100%; justify-content: flex-start; margin-bottom: 0.75rem; }
 .sidebar .label {
   margin: 0.4rem 0.5rem 0.25rem;
