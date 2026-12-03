@@ -92,6 +92,18 @@ class SecuredAppTests(unittest.TestCase):
             self.assertEqual(http.get("/api/knowledge-bases").status_code, 401)
             self.assertEqual(http.get("/api/auth/session").json()["user"], None)
 
+    def test_docs_offer_authorize_and_work_with_a_session(self):
+        with self.client() as http:
+            docs = http.get("/docs")
+            self.assertEqual(docs.status_code, 200)
+            self.assertIn("X-CSRF-Token", docs.text)
+            schema = http.get("/openapi.json").json()
+            self.assertEqual(schema["components"]["securitySchemes"]["BearerToken"]["scheme"], "bearer")
+            self.assertEqual(schema["paths"]["/api/knowledge-bases"]["get"]["security"], [{"BearerToken": []}])
+            self.assertNotIn("security", schema["paths"]["/api/health"]["get"])
+        with closing(self.login("boss")) as admin:
+            self.assertEqual(admin.get("/api/knowledge-bases").status_code, 200)
+
     def test_password_sign_in_session_and_csrf(self):
         with self.client() as http:
             wrong = http.post("/api/auth/login", json={"username": "viewer", "password": "nope-nope-nope"})

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { api } from "../api"
+import Connect from "../Connect"
 
 const SOURCES = {
   saved: "Saved here",
@@ -7,7 +8,7 @@ const SOURCES = {
   default: "Default",
 }
 
-export default function Advanced() {
+export default function Advanced({ user, auth }) {
   const [data, setData] = useState(null)
   const [draft, setDraft] = useState({})
   const [clear, setClear] = useState([])
@@ -71,6 +72,7 @@ export default function Advanced() {
           environment or the default.
         </p>
       </div>
+      <Connect app="DocFlow" user={user} auth={auth} />
       {error ? <p className="banner">{error}</p> : null}
       {notice ? <p className="notice">{notice}</p> : null}
 

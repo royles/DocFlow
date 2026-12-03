@@ -11,14 +11,16 @@ from urllib.parse import quote
 
 from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, RedirectResponse, Response
+from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.openapi.utils import get_openapi
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 
 from backend import accesslog, advanced, audit, chats, chunk_preview, google_drive, judge, model_settings, model_test, progress, security, service
 from backend.catalog import public_catalog
 from backend.errors import BadRequest, Forbidden, NotFound
 from backend.mcp_server import mcp, transport_security
 from backend.security import oauth, routes as auth_routes
-from backend.security.middleware import SecurityMiddleware
+from backend.security.middleware import PUBLIC_API, SecurityMiddleware
 from backend.settings import ROOT, audit_retention_days
 
 DIST = ROOT / "frontend" / "dist"
@@ -47,7 +49,72 @@ async def lifespan(_app: FastAPI):
         yield
 
 
-app = FastAPI(title="DocFlow", lifespan=lifespan, redirect_slashes=False)
+API_DESCRIPTION = """REST API for DocFlow: knowledge bases, documents, chat, settings and quality.
+
+**Signed in to DocFlow in this browser?** Then everything on this page works with your own session, including writes: no
+token is needed.
+
+**External clients (scripts, other services) use an API token.** Press **Authorize** and paste the token (just the token,
+without the word Bearer); a token overrides your session. Make one on the app's **Access** page (choose the `api`
+audience), or `POST /api/auth/tokens`. Tokens made for `mcp` only do not work here. From curl:
+
+    curl -H "Authorization: Bearer $TOKEN" $APP_URL/api/knowledge-bases"""
+
+app = FastAPI(
+    title="DocFlow",
+    description=API_DESCRIPTION,
+    lifespan=lifespan,
+    redirect_slashes=False,
+    docs_url=None,
+    swagger_ui_parameters={"persistAuthorization": True},
+)
+
+# Swagger sends the browser's session cookie by itself. For writes the app also wants the session's CSRF token, so the page
+# reads it once from /api/auth/session and adds it to every request that changes data.
+_CSRF_FOR_DOCS = """
+    window.__csrf = "";
+    fetch("api/auth/session", {credentials: "same-origin"}).then((r) => r.json()).then((s) => { window.__csrf = s.csrf || ""; }).catch(() => {});
+    const ui = SwaggerUIBundle({
+        requestInterceptor: (req) => {
+            if (window.__csrf && !/^(GET|HEAD|OPTIONS)$/i.test(req.method) && !req.headers["X-CSRF-Token"]) {
+                req.headers["X-CSRF-Token"] = window.__csrf;
+            }
+            return req;
+        },"""
+
+
+@app.get("/docs", include_in_schema=False)
+def docs() -> HTMLResponse:
+    page = get_swagger_ui_html(
+        openapi_url="openapi.json", title="DocFlow API", swagger_ui_parameters=app.swagger_ui_parameters
+    ).body.decode()
+    return HTMLResponse(page.replace("    const ui = SwaggerUIBundle({", _CSRF_FOR_DOCS, 1))
+
+
+def _openapi() -> dict:
+    """The API's OpenAPI document, with the bearer-token scheme that makes Swagger's Authorize button appear."""
+    if app.openapi_schema:
+        return app.openapi_schema
+    schema = get_openapi(title=app.title, version="1.0.0", description=app.description, routes=app.routes)
+    schema.setdefault("components", {})["securitySchemes"] = {
+        "BearerToken": {
+            "type": "http",
+            "scheme": "bearer",
+            "description": "An API token (audience `api`) from the Access page or `POST /api/auth/tokens`. Paste the token only.",
+        }
+    }
+    for path, item in schema.get("paths", {}).items():
+        if not path.startswith("/api/") or path in PUBLIC_API:
+            continue
+        for method, operation in item.items():
+            if method in ("get", "post", "put", "patch", "delete"):
+                operation["security"] = [{"BearerToken": []}]
+                operation.setdefault("responses", {}).setdefault("401", {"description": "Missing, expired or revoked token."})
+    app.openapi_schema = schema
+    return schema
+
+
+app.openapi = _openapi
 for route in mcp_app.routes:
     app.router.routes.insert(0, route)
 app.add_middleware(SecurityMiddleware)
