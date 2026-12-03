@@ -12,7 +12,7 @@ from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from backend import db
+from backend import db, security
 from backend.errors import BadRequest, NotFound
 
 RATINGS = ("up", "down", "none")
@@ -37,6 +37,7 @@ def record(entry: dict[str, Any]) -> str:
         "id": interaction_id,
         "created_at": _now(),
         "citations": json.dumps(entry.pop("citations", [])),
+        "username": security.current_user(),
         **entry,
     }
     columns = ", ".join(row)
@@ -47,9 +48,10 @@ def record(entry: dict[str, Any]) -> str:
 
 
 def get(interaction_id: str) -> dict[str, Any]:
+    """An answer, if the caller may see it. Answers belong to the user who asked."""
     with db.connection() as conn:
         row = conn.execute(_SELECT + " WHERE i.id = ?", (interaction_id,)).fetchone()
-        if row is None:
+        if row is None or not security.can_see(row["username"]):
             raise NotFound("That answer is not in the audit log.")
         events = conn.execute(
             "SELECT rating, reason, comment, created_at FROM feedback WHERE interaction_id = ? ORDER BY id",
@@ -73,7 +75,8 @@ def rate(interaction_id: str, rating: str, reason: str = "", comment: str = "") 
     if rating != "down":
         reason = ""
     with db.connection() as conn:
-        if conn.execute("SELECT 1 FROM interactions WHERE id = ?", (interaction_id,)).fetchone() is None:
+        row = conn.execute("SELECT username FROM interactions WHERE id = ?", (interaction_id,)).fetchone()
+        if row is None or not security.can_see(row["username"]):
             raise NotFound("That answer is not in the audit log.")
         conn.execute(
             "INSERT INTO feedback (interaction_id, rating, reason, comment, created_at) VALUES (?, ?, ?, ?, ?)",

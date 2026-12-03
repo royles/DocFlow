@@ -151,6 +151,9 @@ def _init(conn: sqlite3.Connection) -> None:
     _add_column(conn, "interactions", "conversation_id TEXT")
     _add_column(conn, "interactions", "followups TEXT")
     _add_column(conn, "documents", "source_url TEXT NOT NULL DEFAULT ''")
+    # Who asked: the signed-in user, or '' from before sign-in or with it turned off.
+    _add_column(conn, "interactions", "username TEXT NOT NULL DEFAULT ''")
+    _add_column(conn, "conversations", "username TEXT NOT NULL DEFAULT ''")
     conn.execute("CREATE INDEX IF NOT EXISTS interactions_conversation ON interactions(conversation_id)")
     existing = {row["name"] for row in conn.execute("PRAGMA table_info(knowledge_bases)")}
     for column in _LEGACY_COLUMNS:

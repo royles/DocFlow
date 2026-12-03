@@ -1,4 +1,4 @@
-"""Saved chats, one list per knowledge base.
+"""Saved chats, one list per knowledge base and user.
 
 A conversation is a title plus the answers given in it. The answers themselves
 live in the audit log, so a chat shows the same sources, ratings and scores as
@@ -10,7 +10,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 
-from backend import audit, db, followups
+from backend import audit, db, followups, security
 from backend.errors import NotFound
 
 TITLE_LENGTH = 80
@@ -25,19 +25,19 @@ def start(kb_id: str, question: str) -> str:
     now = _now()
     with db.connection() as conn:
         conn.execute(
-            "INSERT INTO conversations (id, kb_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
-            (conversation_id, kb_id, title, now, now),
+            "INSERT INTO conversations (id, kb_id, title, created_at, updated_at, username) VALUES (?, ?, ?, ?, ?, ?)",
+            (conversation_id, kb_id, title, now, now, security.current_user()),
         )
     return conversation_id
 
 
 def check(kb_id: str, conversation_id: str) -> None:
-    """The conversation must exist and belong to this knowledge base."""
+    """The conversation must exist, belong to this knowledge base, and be visible to the caller."""
     with db.connection() as conn:
         row = conn.execute(
-            "SELECT 1 FROM conversations WHERE id = ? AND kb_id = ?", (conversation_id, kb_id)
+            "SELECT username FROM conversations WHERE id = ? AND kb_id = ?", (conversation_id, kb_id)
         ).fetchone()
-    if row is None:
+    if row is None or not security.can_see(row["username"]):
         raise NotFound("That chat does not exist in this knowledge base.")
 
 
@@ -53,11 +53,11 @@ def list_for_kb(kb_id: str) -> list[dict]:
             SELECT c.id, c.title, c.created_at, c.updated_at,
                    (SELECT COUNT(*) FROM interactions i WHERE i.conversation_id = c.id) AS turns
             FROM conversations c
-            WHERE c.kb_id = ?
+            WHERE c.kb_id = ? AND c.username = ?
             ORDER BY c.updated_at DESC, c.id
             LIMIT ?
             """,
-            (kb_id, LIST_LIMIT),
+            (kb_id, security.current_user(), LIST_LIMIT),
         ).fetchall()
     return [dict(row) for row in rows]
 
@@ -66,9 +66,9 @@ def get(conversation_id: str) -> dict:
     """The conversation with every turn, oldest first, ready for the chat page."""
     with db.connection() as conn:
         chat = conn.execute(
-            "SELECT id, kb_id, title, created_at, updated_at FROM conversations WHERE id = ?", (conversation_id,)
+            "SELECT id, kb_id, title, created_at, updated_at, username FROM conversations WHERE id = ?", (conversation_id,)
         ).fetchone()
-        if chat is None:
+        if chat is None or not security.can_see(chat["username"]):
             raise NotFound("That chat does not exist.")
         rows = conn.execute(
             audit._SELECT + " WHERE i.conversation_id = ? ORDER BY i.created_at, i.rowid", (conversation_id,)
@@ -79,6 +79,9 @@ def get(conversation_id: str) -> dict:
 def delete(conversation_id: str) -> None:
     """Forget the chat. Its answers stay in the audit log."""
     with db.connection() as conn:
+        owner = conn.execute("SELECT username FROM conversations WHERE id = ?", (conversation_id,)).fetchone()
+        if owner is None or not security.can_see(owner["username"]):
+            raise NotFound("That chat does not exist.")
         conn.execute("UPDATE interactions SET conversation_id = NULL WHERE conversation_id = ?", (conversation_id,))
         if conn.execute("DELETE FROM conversations WHERE id = ?", (conversation_id,)).rowcount == 0:
             raise NotFound("That chat does not exist.")
@@ -87,7 +90,8 @@ def delete(conversation_id: str) -> None:
 def latest_for_kb(kb_id: str) -> str | None:
     with db.connection() as conn:
         row = conn.execute(
-            "SELECT id FROM conversations WHERE kb_id = ? ORDER BY updated_at DESC, id LIMIT 1", (kb_id,)
+            "SELECT id FROM conversations WHERE kb_id = ? AND username = ? ORDER BY updated_at DESC, id LIMIT 1",
+            (kb_id, security.current_user()),
         ).fetchone()
     return row["id"] if row else None
 

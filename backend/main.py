@@ -13,10 +13,12 @@ from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, RedirectResponse, Response
 
-from backend import accesslog, advanced, audit, chats, chunk_preview, google_drive, judge, model_settings, model_test, progress, service
+from backend import accesslog, advanced, audit, chats, chunk_preview, google_drive, judge, model_settings, model_test, progress, security, service
 from backend.catalog import public_catalog
 from backend.errors import BadRequest, NotFound
 from backend.mcp_server import mcp, transport_security
+from backend.security import oauth, routes as auth_routes
+from backend.security.middleware import SecurityMiddleware
 from backend.settings import ROOT, audit_retention_days
 
 DIST = ROOT / "frontend" / "dist"
@@ -39,6 +41,7 @@ mcp_app = mcp.streamable_http_app(
 async def lifespan(_app: FastAPI):
     # A mounted Starlette app does not run its own lifespan. The session
     # manager has to be started here or every MCP request fails.
+    _call_quietly(security.bootstrap)
     _call_quietly(lambda: audit.purge(audit_retention_days()))
     async with mcp.session_manager.run():
         yield
@@ -47,6 +50,9 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="DocFlow", lifespan=lifespan, redirect_slashes=False)
 for route in mcp_app.routes:
     app.router.routes.insert(0, route)
+app.add_middleware(SecurityMiddleware)
+app.include_router(auth_routes.router)
+app.include_router(oauth.router)
 
 
 def _call_quietly(func) -> None:
@@ -330,7 +336,7 @@ def audit_export(kb_id: str = "", format: str = "jsonl") -> Response:
 
 
 _CSV_COLUMNS = (
-    "id", "created_at", "source", "kb_id", "kb_name", "question", "answer", "mode", "rating", "rating_reason",
+    "id", "created_at", "username", "source", "kb_id", "kb_name", "question", "answer", "mode", "rating", "rating_reason",
     "rating_comment", "faithfulness", "relevance", "relevance_reason", "judge_model", "judge_error", "llm_provider",
     "llm_model", "rerank_provider", "rerank_model", "embed_provider", "embed_model", "chunk_size", "chunk_overlap",
     "nn_algorithm", "top_k", "elapsed_ms",
