@@ -2,8 +2,6 @@
 
 Knowledge bases for Cloudera AI. Create a base, choose how documents are split, and search them with Qdrant. Ask from the React UI, the REST API, or MCP. The same retrieval function answers all three.
 
-DocFlow was previously called RAGFlow. It is not related to, derived from or affiliated with [RAGFlow by InfiniFlow](https://github.com/infiniflow/ragflow), and does not use its code. It is an independent retrieval-augmented generation (RAG) application built on the open-source projects listed under [Built with](#built-with).
-
 Models are optional. Without any, the app embeds text locally and returns the matching passages. The **Models** page connects AWS Bedrock or any OpenAI client API server and sets an LLM, an embedding model, and a re-rank model.
 
 ## What you can configure
