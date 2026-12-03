@@ -1,4 +1,4 @@
-# <img src="frontend/public/favicon.svg" width="36" alt="" align="top"> DocFlow
+# DocFlow
 
 Knowledge bases for Cloudera AI. Create a base, choose how documents are split, and search them with Qdrant. Ask from the React UI, the REST API, or MCP. The same retrieval function answers all three.
 
