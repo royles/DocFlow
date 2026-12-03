@@ -676,3 +676,15 @@ table.grid th { font-weight: 500; color: var(--muted); border-top: 0; }
 table.grid tr.muted td { color: var(--muted); }
 .new-token { margin: 0.75rem 0; padding: 0.8rem 1rem; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent-soft); }
 .new-token .snippet-code { white-space: pre-wrap; word-break: break-all; }
+
+/* Ownership and sharing */
+.sharing { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.6rem 0.8rem 0.4rem; margin: 0.25rem 0 0.75rem; }
+.sharing legend { padding: 0 0.3rem; font-size: 0.85rem; font-weight: 500; }
+.sharing > label { display: flex; align-items: center; gap: 0.45rem; margin: 0.25rem 0 0.45rem; font-size: 0.88rem; cursor: pointer; }
+.sharing > label input { margin: 0; }
+.sharing > label svg { flex: none; color: var(--muted); }
+.sharing > label span { color: var(--muted); }
+.sharing > label strong { color: var(--text); font-weight: 500; margin-right: 0.25rem; }
+.badge.private, .badge.public { display: inline-flex; align-items: center; gap: 0.25rem; vertical-align: middle; }
+.badge.public { background: var(--accent-soft); color: var(--accent); }
+.kb-list a .shared { flex: none; color: var(--muted); display: inline-flex; }

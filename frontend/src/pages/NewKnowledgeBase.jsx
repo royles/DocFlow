@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { api } from "../api"
-import { Field } from "../components"
+import { Field, Sharing } from "../components"
 import ChunkPreview from "./ChunkPreview"
 
 const EMPTY = {
@@ -12,10 +12,10 @@ const EMPTY = {
   nn_algorithm: "hnsw",
 }
 
-export default function NewKnowledgeBase({ welcome, onChange }) {
+export default function NewKnowledgeBase({ welcome, auth, onChange }) {
   const [catalog, setCatalog] = useState(null)
   const [models, setModels] = useState(null)
-  const [form, setForm] = useState(EMPTY)
+  const [form, setForm] = useState({ ...EMPTY, visibility: auth === false ? "public" : "private" })
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
 
@@ -79,6 +79,9 @@ export default function NewKnowledgeBase({ welcome, onChange }) {
         <Field label="Description">
           <textarea name="description" value={form.description} onChange={update} rows={2} maxLength={500} />
         </Field>
+        {auth ? (
+          <Sharing noun="knowledge base" value={form.visibility} onChange={(visibility) => setForm((current) => ({ ...current, visibility }))} />
+        ) : null}
         <div className="split">
           <Field label="Chunk size" hint="Characters per passage.">
             <input name="chunk_size" type="number" min={100} max={8000} value={form.chunk_size} onChange={update} />

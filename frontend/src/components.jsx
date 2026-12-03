@@ -27,6 +27,8 @@ const ICONS = {
   sliders: "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",
   history: "M3 12a9 9 0 109-9 9.7 9.7 0 00-6.7 2.8L3 8M3 3v5h5M12 7v5l3 2",
   trash: "M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14",
+  lock: "M5 11h14v10H5zM8 11V7a4 4 0 018 0v4",
+  globe: "M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18",
 }
 
 export function Icon({ name, size = 16 }) {
@@ -44,5 +46,52 @@ export function Icon({ name, size = 16 }) {
     >
       <path d={ICONS[name]} />
     </svg>
+  )
+}
+
+// Private items are seen by their owner and admins. Public items are seen and used by
+// everyone, and changed only by their owner or an admin. The server enforces this.
+export function Sharing({ value, onChange, noun, owner, users, onOwner }) {
+  return (
+    <fieldset className="sharing">
+      <legend>Who can use this {noun}</legend>
+      <label>
+        <input type="radio" name="visibility" value="private" checked={value === "private"} onChange={() => onChange("private")} />
+        <Icon name="lock" size={14} />
+        <span>
+          <strong>Private</strong> Only you and admins can see it.
+        </span>
+      </label>
+      <label>
+        <input type="radio" name="visibility" value="public" checked={value === "public"} onChange={() => onChange("public")} />
+        <Icon name="globe" size={14} />
+        <span>
+          <strong>Public</strong> Everyone can see and use it. Only the owner and admins can change it.
+        </span>
+      </label>
+      {users ? (
+        <Field label="Owner" hint="As an admin you can hand it to another user.">
+          <select value={owner} onChange={(event) => onOwner(event.target.value)}>
+            {users.some((item) => item.username === owner) ? null : <option value={owner}>{owner}</option>}
+            {users.map((item) => (
+              <option key={item.username} value={item.username}>
+                {item.username}
+              </option>
+            ))}
+          </select>
+        </Field>
+      ) : null}
+    </fieldset>
+  )
+}
+
+export function SharingBadge({ item, me }) {
+  const mine = !me || item.owner === me
+  return (
+    <span className={`badge ${item.visibility}`} title={mine ? undefined : `Owned by ${item.owner}`}>
+      <Icon name={item.visibility === "public" ? "globe" : "lock"} size={11} />
+      {item.visibility === "public" ? "Public" : "Private"}
+      {mine ? "" : ` · ${item.owner}`}
+    </span>
   )
 }

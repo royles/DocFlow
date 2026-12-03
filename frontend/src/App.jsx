@@ -98,17 +98,20 @@ function Workspace({ user, auth, onSignOut }) {
           <span className="logo" aria-hidden="true" />
           DocFlow
         </a>
-        {admin ? (
-          <a className="button new" href="#/new">
-            <Icon name="plus" /> New knowledge base
-          </a>
-        ) : null}
+        <a className="button new" href="#/new">
+          <Icon name="plus" /> New knowledge base
+        </a>
         <p className="label">Knowledge bases</p>
         <nav className="kb-list" aria-label="Knowledge bases">
           {bases.map((item) => (
             <a key={item.id} href={`#/kb/${item.id}`} aria-current={item.id === activeKb ? "page" : undefined}>
               <Icon name="book" size={15} />
               <span>{item.name}</span>
+              {item.visibility === "public" ? (
+                <span className="shared" title={`Public, owned by ${item.owner}`}>
+                  <Icon name="globe" size={12} />
+                </span>
+              ) : null}
               <small>{item.document_count}</small>
             </a>
           ))}
@@ -130,15 +133,15 @@ function Workspace({ user, auth, onSignOut }) {
         </nav>
       </aside>
       <div className="stage">
-        {route.name === "chat" ? <Chat key={route.id} id={route.id} admin={admin} /> : null}
-        {route.name === "manage" && admin ? (
+        {route.name === "chat" ? <Chat key={route.id} id={route.id} canEdit={Boolean(bases.find((item) => item.id === route.id)?.can_edit)} /> : null}
+        {route.name === "manage" ? (
           <div className="page">
-            <Manage key={route.id} id={route.id} onChange={refresh} />
+            <Manage key={route.id} id={route.id} user={user} admin={admin} onChange={refresh} />
           </div>
         ) : null}
-        {route.name === "new" && admin ? (
+        {route.name === "new" ? (
           <div className="page">
-            <NewKnowledgeBase onChange={refresh} />
+            <NewKnowledgeBase auth={auth} onChange={refresh} />
           </div>
         ) : null}
         {route.name === "models" && admin ? (
@@ -173,7 +176,7 @@ function Workspace({ user, auth, onSignOut }) {
         ) : null}
         {route.name === "home" && loaded && bases.length === 0 ? (
           <div className="page">
-            {admin ? <NewKnowledgeBase welcome onChange={refresh} /> : <p className="banner">No knowledge bases yet. Ask an admin to add one.</p>}
+            <NewKnowledgeBase welcome auth={auth} onChange={refresh} />
           </div>
         ) : null}
       </div>

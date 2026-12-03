@@ -16,7 +16,7 @@ function when(stamp) {
   return new Date(stamp).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
 }
 
-export default function Chat({ id, admin }) {
+export default function Chat({ id, canEdit }) {
   const [kb, setKb] = useState(null)
   const [chatId, setChatId] = useState(null)
   const [chats, setChats] = useState([])
@@ -186,7 +186,7 @@ export default function Chat({ id, admin }) {
                 New chat
               </button>
             ) : null}
-            {admin ? (
+            {canEdit ? (
               <a className="button ghost" href={`#/kb/${id}/manage`}>
                 <Icon name="gear" /> Manage
               </a>
@@ -196,13 +196,13 @@ export default function Chat({ id, admin }) {
 
         <div className="thread">
           <div className="thread-inner">
-            {turns.length === 0 ? <EmptyState kb={kb} admin={admin} /> : null}
+            {turns.length === 0 ? <EmptyState kb={kb} canEdit={canEdit} /> : null}
             {turns.map((turn, index) => (
               <Turn
                 key={turn.id}
                 turn={turn}
                 kbId={id}
-                admin={admin}
+                canEdit={canEdit}
                 selected={selected?.turnId === turn.id ? selected.n : null}
                 onSelect={(n) => setSelected({ turnId: turn.id, n })}
                 onFollowup={index === turns.length - 1 && !busy ? ask : null}
@@ -227,7 +227,7 @@ export default function Chat({ id, admin }) {
   )
 }
 
-function EmptyState({ kb, admin }) {
+function EmptyState({ kb, canEdit }) {
   return (
     <div className="empty-state">
       <h2>{kb.document_count ? `Ask ${kb.name}` : "Add documents to get started"}</h2>
@@ -236,12 +236,12 @@ function EmptyState({ kb, admin }) {
       ) : (
         <p>
           This knowledge base is empty.{" "}
-          {admin ? (
+          {canEdit ? (
             <>
               <a href={`#/kb/${kb.id}/manage`}>Upload documents</a> or load the sample.
             </>
           ) : (
-            "Ask an admin to add documents."
+            "Ask its owner to add documents."
           )}
         </p>
       )}
@@ -356,7 +356,7 @@ function Followups({ interactionId, initial, pending, onPick }) {
   )
 }
 
-function Turn({ turn, kbId, admin, selected, onSelect, onFollowup }) {
+function Turn({ turn, kbId, canEdit, selected, onSelect, onFollowup }) {
   const result = turn.result
   const citations = result?.citations || []
   const terms = queryTerms(turn.question)
@@ -381,7 +381,7 @@ function Turn({ turn, kbId, admin, selected, onSelect, onFollowup }) {
           {result.mode === "empty" ? (
             <p className="muted">
               {result.answer}{" "}
-              {admin && result.answer.includes("no documents") ? <a href={`#/kb/${kbId}/manage`}>Add documents</a> : null}
+              {canEdit && result.answer.includes("no documents") ? <a href={`#/kb/${kbId}/manage`}>Add documents</a> : null}
             </p>
           ) : null}
           {result.mode === "retrieval" ? <p className="lead">Closest passages</p> : null}

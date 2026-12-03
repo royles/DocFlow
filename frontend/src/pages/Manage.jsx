@@ -2,10 +2,10 @@ import { useEffect, useState } from "react"
 import AddSource from "../AddSource"
 import DrivePicker from "../DrivePicker"
 import { api } from "../api"
-import { Field, Icon } from "../components"
+import { Field, Icon, Sharing, SharingBadge } from "../components"
 import ChunkPreview from "./ChunkPreview"
 
-export default function Manage({ id, onChange }) {
+export default function Manage({ id, user, admin, onChange }) {
   const [catalog, setCatalog] = useState(null)
   const [kb, setKb] = useState(null)
   const [documents, setDocuments] = useState([])
@@ -17,6 +17,7 @@ export default function Manage({ id, onChange }) {
   const [picking, setPicking] = useState(false)
   const [adding, setAdding] = useState(false)
   const [dragging, setDragging] = useState(false)
+  const [users, setUsers] = useState(null)
 
   async function reload() {
     const [nextKb, nextDocs, nextCatalog] = await Promise.all([
@@ -33,8 +34,14 @@ export default function Manage({ id, onChange }) {
       chunk_size: nextKb.chunk_size,
       chunk_overlap: nextKb.chunk_overlap,
       nn_algorithm: nextKb.nn_algorithm,
+      visibility: nextKb.visibility,
+      owner: nextKb.owner,
     })
   }
+
+  useEffect(() => {
+    if (admin && user?.username) api.users().then((reply) => setUsers(reply.users)).catch(() => setUsers(null))
+  }, [admin, user])
 
   useEffect(() => {
     let active = true
@@ -71,8 +78,10 @@ export default function Manage({ id, onChange }) {
   const onSave = (event) => {
     event.preventDefault()
     run("save", async () => {
+      const { owner, ...rest } = form
       const saved = await api.updateKnowledgeBase(id, {
-        ...form,
+        ...rest,
+        ...(users ? { owner } : {}),
         chunk_size: Number(form.chunk_size),
         chunk_overlap: Number(form.chunk_overlap),
       })
@@ -203,6 +212,19 @@ export default function Manage({ id, onChange }) {
     return <main className="single">{error ? <p className="banner">{error}</p> : <p className="muted">Loading…</p>}</main>
   }
 
+  if (!kb.can_edit) {
+    return (
+      <main className="workspace narrow">
+        <div className="section-head">
+          <h1>{kb.name}</h1>
+          <p>
+            This knowledge base belongs to {kb.owner}. Only its owner or an admin can change it. <a href={`#/kb/${id}`}>Back to chat</a>
+          </p>
+        </div>
+      </main>
+    )
+  }
+
   return (
     <main className="workspace">
       <div className="section-head">
@@ -213,7 +235,8 @@ export default function Manage({ id, onChange }) {
         </p>
         <h1>{kb.name}</h1>
         <p className="meta">
-          {kb.distance} · {kb.nn_algorithm} · {kb.embed_model} · {kb.embed_dim} dimensions
+          {user?.username ? <SharingBadge item={kb} me={user.username} /> : null} {kb.distance} · {kb.nn_algorithm} · {kb.embed_model} ·{" "}
+          {kb.embed_dim} dimensions
         </p>
       </div>
       {error ? <p className="banner">{error}</p> : null}
@@ -234,9 +257,11 @@ export default function Manage({ id, onChange }) {
             <input type="file" multiple accept=".txt,.md,.markdown,.csv,.pdf,.docx,.html,.htm" onChange={onUpload} disabled={busy === "upload"} />
             {busy === "upload" ? "Uploading…" : "Upload"}
           </label>
-          <button type="button" className="secondary" onClick={() => setPicking(true)} disabled={busy === "upload"}>
-            <Icon name="drive" size={15} /> Google Drive
-          </button>
+          {admin ? (
+            <button type="button" className="secondary" onClick={() => setPicking(true)} disabled={busy === "upload"}>
+              <Icon name="drive" size={15} /> Google Drive
+            </button>
+          ) : null}
           <button type="button" className="secondary" onClick={() => setAdding(!adding)} disabled={busy === "upload"} aria-expanded={adding}>
             Web address or text
           </button>
@@ -304,6 +329,16 @@ export default function Manage({ id, onChange }) {
           </Field>
         </div>
         <ChunkPreview chunkSize={form.chunk_size} chunkOverlap={form.chunk_overlap} />
+        {user?.username ? (
+          <Sharing
+            noun="knowledge base"
+            value={form.visibility}
+            onChange={(visibility) => setForm((current) => ({ ...current, visibility }))}
+            owner={form.owner}
+            users={users}
+            onOwner={(owner) => setForm((current) => ({ ...current, owner }))}
+          />
+        ) : null}
         <div className="row">
           <button type="submit" disabled={busy === "save"}>
             {busy === "save" ? "Saving…" : "Save settings"}

@@ -45,7 +45,7 @@ export default function AddSource({ onClose, onUrls, onText }) {
             onChange={(event) => setUrls(event.target.value)}
           />
           <p className="hint">
-            One address per line. Web pages, PDF, Word, CSV, Markdown, and text files. Google Docs links use your Google Drive connection.
+            One address per line. Web pages, PDF, Word, CSV, Markdown, and text files. Google Docs links use the app’s Google Drive connection, so only admins can add them.
           </p>
         </>
       ) : (
