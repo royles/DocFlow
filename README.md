@@ -171,6 +171,10 @@ On Cloudera AI the process binds to loopback and the platform proxies the public
 
 Use the application URL instead of loopback for a client outside the runtime.
 
+## Security
+
+The app relies on the Cloudera AI application proxy for sign-in. [docs/SECURITY-OPTIONS.md](docs/SECURITY-OPTIONS.md) compares the options for securing the UX, the REST API and MCP, shared with ChartFlow.
+
 ## Built with
 
 DocFlow is built on these open-source projects. Each keeps its own licence.
