@@ -40,6 +40,12 @@ async def chat(request: Request):
             '[{"question": "What else is in the handbook?", "kind": "deeper"}, {"question": "Which warehouse region do you mean?", "kind": "clarify"}, '
             '{"question": "How does Dublin compare with Cork?", "kind": "related"}, {"question": "Is there a fourth one?", "kind": "deeper"}]',
         )
+    elif "reader might ask" in prompt:
+        text = judge_replies.get(
+            "starters",
+            '["What is the leave policy?", "How are expenses claimed?", "Can I work remotely?", '
+            '"How many days of annual leave are there?", "Who approves expenses?"]',
+        )
     else:
         text = "ready" if "single word" in prompt else "The fake model answers from passage [1]."
     return {

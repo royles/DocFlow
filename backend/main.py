@@ -224,6 +224,11 @@ def get_knowledge_base(kb_id: str) -> dict:
     return _call(lambda: service.get_knowledge_base(kb_id))
 
 
+@app.get("/api/knowledge-bases/{kb_id}/starters")
+def starter_questions(kb_id: str) -> dict:
+    return _call(lambda: service.starter_questions(kb_id))
+
+
 @app.patch("/api/knowledge-bases/{kb_id}")
 def update_knowledge_base(kb_id: str, payload: dict) -> dict:
     return _call(lambda: service.update_knowledge_base(kb_id, payload))

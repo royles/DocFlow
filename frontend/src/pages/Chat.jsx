@@ -26,6 +26,7 @@ export default function Chat({ id, canEdit }) {
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(true)
   const [history, setHistory] = useState(false)
+  const [starters, setStarters] = useState({ status: "idle", questions: [], reason: "" })
   const end = useRef(null)
 
   async function openChat(chat) {
@@ -72,6 +73,20 @@ export default function Chat({ id, canEdit }) {
   useLayoutEffect(() => {
     end.current?.scrollIntoView({ block: "end" })
   }, [turns])
+
+  const emptyChat = turns.length === 0 && Boolean(kb?.document_count) && Boolean(kb?.summary)
+  useEffect(() => {
+    if (!emptyChat) return undefined
+    let active = true
+    setStarters({ status: "loading", questions: [], reason: "" })
+    api
+      .starterQuestions(id)
+      .then((reply) => active && setStarters({ status: "done", questions: reply.questions, reason: reply.reason }))
+      .catch((err) => active && setStarters({ status: "done", questions: [], reason: err.message }))
+    return () => {
+      active = false
+    }
+  }, [id, emptyChat, kb?.summary])
 
   useEffect(() => {
     const onKey = (event) => event.key === "Escape" && setSelected(null)
@@ -196,7 +211,7 @@ export default function Chat({ id, canEdit }) {
 
         <div className="thread">
           <div className="thread-inner">
-            {turns.length === 0 ? <EmptyState kb={kb} canEdit={canEdit} /> : null}
+            {turns.length === 0 ? <EmptyState kb={kb} canEdit={canEdit} starters={starters} onAsk={ask} /> : null}
             {turns.map((turn, index) => (
               <Turn
                 key={turn.id}
@@ -227,7 +242,7 @@ export default function Chat({ id, canEdit }) {
   )
 }
 
-function EmptyState({ kb, canEdit }) {
+function EmptyState({ kb, canEdit, starters, onAsk }) {
   return (
     <div className="empty-state">
       <h2>{kb.document_count ? `Ask ${kb.name}` : "Add documents to get started"}</h2>
@@ -245,6 +260,35 @@ function EmptyState({ kb, canEdit }) {
           )}
         </p>
       )}
+      {kb.document_count ? <Starters starters={starters} onAsk={onAsk} /> : null}
+    </div>
+  )
+}
+
+function Starters({ starters, onAsk }) {
+  if (starters.status === "loading") {
+    return (
+      <div className="starters">
+        <p className="lead">Suggested questions</p>
+        <p className="muted">Reading the knowledge base…</p>
+      </div>
+    )
+  }
+  if (!starters.questions.length) {
+    return starters.reason ? <p className="hint starters-note">{starters.reason}</p> : null
+  }
+  return (
+    <div className="starters">
+      <p className="lead">Suggested questions</p>
+      <ul>
+        {starters.questions.map((question) => (
+          <li key={question}>
+            <button type="button" className="starter" onClick={() => onAsk(question)}>
+              {question}
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }

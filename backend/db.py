@@ -161,6 +161,9 @@ def _init(conn: sqlite3.Connection) -> None:
     _add_column(conn, "documents", "excerpt TEXT NOT NULL DEFAULT ''")
     _add_column(conn, "knowledge_bases", "summary TEXT NOT NULL DEFAULT ''")
     _add_column(conn, "knowledge_bases", "summary_docs TEXT NOT NULL DEFAULT '[]'")
+    # Starter questions for a new chat, and the summary and model they were written for.
+    _add_column(conn, "knowledge_bases", "starters TEXT NOT NULL DEFAULT '[]'")
+    _add_column(conn, "knowledge_bases", "starters_key TEXT NOT NULL DEFAULT ''")
     # Who asked: the signed-in user, or '' from before sign-in or with it turned off.
     _add_column(conn, "interactions", "username TEXT NOT NULL DEFAULT ''")
     _add_column(conn, "conversations", "username TEXT NOT NULL DEFAULT ''")
@@ -305,6 +308,12 @@ def list_documents(kb_id: str) -> list[dict[str, Any]]:
             (kb_id, *params),
         ).fetchall()
     return [dict(row) for row in rows]
+
+
+def set_starters(kb_id: str, questions: str, key: str) -> None:
+    """A cache, not user data, so anyone who can see the base may refresh it."""
+    with connection() as conn:
+        conn.execute("UPDATE knowledge_bases SET starters = ?, starters_key = ? WHERE id = ?", (questions, key, kb_id))
 
 
 def document_excerpts(kb_id: str) -> list[dict[str, Any]]:

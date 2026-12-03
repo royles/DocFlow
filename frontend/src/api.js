@@ -41,6 +41,7 @@ export const api = {
   createKnowledgeBase: (payload) =>
     request("/api/knowledge-bases", { method: "POST", body: JSON.stringify(payload) }),
   getKnowledgeBase: (id) => request(`/api/knowledge-bases/${id}`),
+  starterQuestions: (id) => request(`/api/knowledge-bases/${id}/starters`),
   updateKnowledgeBase: (id, payload) =>
     request(`/api/knowledge-bases/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
   deleteKnowledgeBase: (id) => request(`/api/knowledge-bases/${id}`, { method: "DELETE" }),

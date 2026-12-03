@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from backend import audit, bedrock, chats, db, followups, google_drive, indexing, judge, model_settings, models, progress, security, vectors, web_import
+from backend import starters
 from backend import summary as summaries
 from backend.chunking import chunk_located
 from backend.embeddings import embed
@@ -457,9 +458,16 @@ def _editable(kb_id: str) -> dict:
     return row
 
 
+def starter_questions(kb_id: str) -> dict:
+    """Questions to start a new chat with, written from the base's summary."""
+    return starters.for_knowledge_base(_require(kb_id))
+
+
 def _with_access(row: dict, summary: bool = True) -> dict:
     """A knowledge base for the API. The summary is long, so lists leave it out."""
     data = {**row, "can_edit": security.owns(row["owner"])}
+    data.pop("starters_key", None)
+    data.pop("starters", None)
     sources = json.loads(data.pop("summary_docs", None) or "[]")
     if summary:
         data["summary_documents"] = sources
