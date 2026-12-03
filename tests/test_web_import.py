@@ -8,7 +8,7 @@ from unittest import mock
 
 import httpx
 
-os.environ.setdefault("RAGFLOW_DATA_DIR", tempfile.mkdtemp(prefix="ragflow-import-"))
+os.environ.setdefault("DOCFLOW_DATA_DIR", tempfile.mkdtemp(prefix="docflow-import-"))
 
 from backend import google_drive, web_import
 from backend.errors import BadRequest
@@ -65,7 +65,7 @@ class AddressTests(unittest.TestCase):
             self.assertEqual(web_import.fetch("https://docs.example.test/a.txt").data, b"hello")
             with self.assertRaises(BadRequest):
                 web_import.fetch("https://internal.example.test/a.txt")
-            with mock.patch.dict(os.environ, {"RAGFLOW_URL_ALLOW_PRIVATE": "1"}):
+            with mock.patch.dict(os.environ, {"DOCFLOW_URL_ALLOW_PRIVATE": "1"}):
                 self.assertEqual(web_import.fetch("https://internal.example.test/a.txt").data, b"hello")
 
     def test_a_redirect_to_a_private_address_is_refused(self):
@@ -143,7 +143,7 @@ class TypeTests(unittest.TestCase):
             self.fetch(b"", **{"content-type": "text/plain"})
 
     def test_a_download_over_the_upload_limit_is_stopped(self):
-        with mock.patch.dict(os.environ, {"RAGFLOW_MAX_UPLOAD_MB": "1"}):
+        with mock.patch.dict(os.environ, {"DOCFLOW_MAX_UPLOAD_MB": "1"}):
             with self.assertRaises(BadRequest) as caught:
                 self.fetch(b"a" * (1024 * 1024 + 10), **{"content-type": "text/plain"})
         self.assertIn("larger than 1 MB", str(caught.exception))
@@ -168,7 +168,7 @@ class ImportTests(unittest.TestCase):
     def setUp(self):
         close_client()
         self.tmp = tempfile.TemporaryDirectory()
-        os.environ["RAGFLOW_DATA_DIR"] = self.tmp.name
+        os.environ["DOCFLOW_DATA_DIR"] = self.tmp.name
         self.http = httpx.Client(base_url=self.app.url, timeout=60)
         self.kb = self.http.post("/api/knowledge-bases", json={"name": "Web", "chunk_size": 100, "chunk_overlap": 0}).json()
         self.base = f"/api/knowledge-bases/{self.kb['id']}"

@@ -7,7 +7,7 @@ import unittest
 
 import httpx
 
-os.environ.setdefault("RAGFLOW_DATA_DIR", tempfile.mkdtemp(prefix="ragflow-import-"))
+os.environ.setdefault("DOCFLOW_DATA_DIR", tempfile.mkdtemp(prefix="docflow-import-"))
 
 from backend.accesslog import FirstRootRequestOnly, install
 from backend.chunking import chunk_spans, chunk_text
@@ -68,7 +68,7 @@ class PreviewApiTests(unittest.TestCase):
     def setUp(self):
         close_client()
         self.tmp = tempfile.TemporaryDirectory()
-        os.environ["RAGFLOW_DATA_DIR"] = self.tmp.name
+        os.environ["DOCFLOW_DATA_DIR"] = self.tmp.name
         self.http = httpx.Client(base_url=self.app.url, timeout=30)
 
     def tearDown(self):

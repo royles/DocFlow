@@ -14,7 +14,7 @@ import httpx
 from botocore.response import StreamingBody
 from botocore.stub import Stubber
 
-os.environ.setdefault("RAGFLOW_DATA_DIR", tempfile.mkdtemp(prefix="ragflow-import-"))
+os.environ.setdefault("DOCFLOW_DATA_DIR", tempfile.mkdtemp(prefix="docflow-import-"))
 
 from backend import bedrock, model_settings, model_test
 from backend.vectors import close_client
@@ -37,7 +37,7 @@ class ModelApiTests(unittest.TestCase):
     def setUp(self):
         close_client()
         self.tmp = tempfile.TemporaryDirectory()
-        os.environ["RAGFLOW_DATA_DIR"] = self.tmp.name
+        os.environ["DOCFLOW_DATA_DIR"] = self.tmp.name
         for name in ("OPENAI_API_KEY", "OPENAI_BASE_URL"):
             os.environ.pop(name, None)
         fake_openai.calls.clear()
@@ -241,7 +241,7 @@ class ModelApiTests(unittest.TestCase):
 
     def test_old_chat_columns_are_dropped(self):
         close_client()
-        path = os.path.join(self.tmp.name, "ragflow.db")
+        path = os.path.join(self.tmp.name, "docflow.db")
         with sqlite3.connect(path) as conn:
             conn.executescript(
                 """
@@ -267,7 +267,7 @@ class ModelApiTests(unittest.TestCase):
 class BedrockTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        os.environ["RAGFLOW_DATA_DIR"] = self.tmp.name
+        os.environ["DOCFLOW_DATA_DIR"] = self.tmp.name
         model_settings.save_update(
             {
                 "bedrock": {"region": "us-east-1"},
@@ -331,7 +331,7 @@ class BedrockTests(unittest.TestCase):
             {"body": StreamingBody(io.BytesIO(payload), len(payload)), "contentType": "application/json"},
             {
                 "modelId": "amazon.titan-embed-text-v2:0",
-                "body": json.dumps({"inputText": "RAGFlow connection test", "dimensions": 1024, "normalize": True}),
+                "body": json.dumps({"inputText": "DocFlow connection test", "dimensions": 1024, "normalize": True}),
             },
         )
         result = self.run_role("embedding")

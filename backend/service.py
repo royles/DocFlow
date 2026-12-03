@@ -14,7 +14,7 @@ from backend.errors import BadRequest, NotFound
 from backend.extract import extract
 from backend.settings import max_chunks, max_upload_bytes, sample_path
 
-log = logging.getLogger("ragflow")
+log = logging.getLogger("docflow")
 
 MAX_RERANK_POOL = 100
 _DISTANCES = {"cosine", "euclid", "dot"}
@@ -134,7 +134,7 @@ def _index(kb_id: str, filename: str, data: bytes, progress_id: str, source_url:
         raise BadRequest("The upload needs a file name.")
     size_limit = max_upload_bytes()
     if size_limit and len(data) > size_limit:
-        raise BadRequest(f"Files must be {size_limit // (1024 * 1024)} MB or smaller (RAGFLOW_MAX_UPLOAD_MB).")
+        raise BadRequest(f"Files must be {size_limit // (1024 * 1024)} MB or smaller (DOCFLOW_MAX_UPLOAD_MB).")
     document = extract(safe_name, data)
     if not document.text:
         raise BadRequest("No text could be read from that file.")
@@ -145,7 +145,7 @@ def _index(kb_id: str, filename: str, data: bytes, progress_id: str, source_url:
     if limit and len(pieces) > limit:
         raise BadRequest(
             f"That file produced {len(pieces)} chunks. The limit is {limit}. "
-            "Use a larger chunk size, or raise RAGFLOW_MAX_CHUNKS (0 removes the limit)."
+            "Use a larger chunk size, or raise DOCFLOW_MAX_CHUNKS (0 removes the limit)."
         )
     progress.update(progress_id, phase="embedding", chunks=len(pieces))
     document_id = str(uuid.uuid4())

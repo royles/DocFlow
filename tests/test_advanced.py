@@ -11,7 +11,7 @@ from pathlib import Path
 
 import httpx
 
-os.environ.setdefault("RAGFLOW_DATA_DIR", tempfile.mkdtemp(prefix="ragflow-import-"))
+os.environ.setdefault("DOCFLOW_DATA_DIR", tempfile.mkdtemp(prefix="docflow-import-"))
 
 from backend import advanced, mcp_server, vectors
 from backend.settings import audit_retention_days, max_chunks, max_upload_bytes
@@ -30,7 +30,7 @@ class AdvancedTests(unittest.TestCase):
     def setUp(self):
         close_client()
         self.tmp = tempfile.TemporaryDirectory()
-        os.environ["RAGFLOW_DATA_DIR"] = self.tmp.name
+        os.environ["DOCFLOW_DATA_DIR"] = self.tmp.name
         self.before = {name: os.environ.get(name) for name in ENVS}
         for name in ENVS:
             os.environ.pop(name, None)
@@ -67,32 +67,32 @@ class AdvancedTests(unittest.TestCase):
                 self.assertTrue(item["help"], item["key"])
                 self.assertTrue(item["env"], item["key"])
                 self.assertEqual(item["source"], "default")
-        self.assertEqual({item["env"] for item in payload["environment"]}, {"RAGFLOW_DATA_DIR", "CDSW_APP_PORT", "CDSW_MASTER_IP"})
+        self.assertEqual({item["env"] for item in payload["environment"]}, {"DOCFLOW_DATA_DIR", "CDSW_APP_PORT", "CDSW_MASTER_IP"})
 
     def test_a_saved_value_is_used_and_written_to_the_environment_and_disk(self):
         payload = self.save({"max_chunks": "123", "max_upload_mb": "7", "audit_retention_days": "30"})
         self.assertEqual(self.setting(payload, "max_chunks")["source"], "saved")
         self.assertEqual((max_chunks(), max_upload_bytes(), audit_retention_days()), (123, 7 * 1024 * 1024, 30))
-        self.assertEqual(os.environ["RAGFLOW_MAX_CHUNKS"], "123")
-        self.assertEqual(os.environ["RAGFLOW_MAX_UPLOAD_MB"], "7")
+        self.assertEqual(os.environ["DOCFLOW_MAX_CHUNKS"], "123")
+        self.assertEqual(os.environ["DOCFLOW_MAX_UPLOAD_MB"], "7")
         on_disk = json.loads((Path(self.tmp.name) / "advanced_settings.json").read_text())
         self.assertEqual(on_disk["max_chunks"], "123")
 
     def test_a_saved_value_beats_the_environment_and_removing_it_restores_the_environment(self):
-        os.environ["RAGFLOW_MAX_CHUNKS"] = "50"
+        os.environ["DOCFLOW_MAX_CHUNKS"] = "50"
         self.assertEqual(max_chunks(), 50)
         payload = self.save({"max_chunks": "10"})
         item = self.setting(payload, "max_chunks")
         self.assertEqual((max_chunks(), item["source"], item["env_value"]), (10, "saved", "50"))
-        self.assertEqual(os.environ["RAGFLOW_MAX_CHUNKS"], "10")
+        self.assertEqual(os.environ["DOCFLOW_MAX_CHUNKS"], "10")
         payload = self.save({"max_chunks": ""})
         self.assertEqual(self.setting(payload, "max_chunks")["source"], "environment")
-        self.assertEqual((max_chunks(), os.environ["RAGFLOW_MAX_CHUNKS"]), (50, "50"))
+        self.assertEqual((max_chunks(), os.environ["DOCFLOW_MAX_CHUNKS"]), (50, "50"))
 
     def test_removing_an_override_unsets_a_variable_that_was_never_set(self):
         self.save({"max_chunks": "10"})
         self.save({"max_chunks": ""})
-        self.assertNotIn("RAGFLOW_MAX_CHUNKS", os.environ)
+        self.assertNotIn("DOCFLOW_MAX_CHUNKS", os.environ)
         self.assertEqual(max_chunks(), 0)
 
     def test_saved_values_are_restored_into_the_environment_on_restart(self):
@@ -102,7 +102,7 @@ class AdvancedTests(unittest.TestCase):
         for name in ENVS:
             os.environ.pop(name, None)
         advanced.apply()
-        self.assertEqual(os.environ["RAGFLOW_MAX_CHUNKS"], "321")
+        self.assertEqual(os.environ["DOCFLOW_MAX_CHUNKS"], "321")
         self.assertEqual(os.environ["QDRANT_URL"], "http://qdrant.example:6333")
         self.assertEqual(os.environ["QDRANT_API_KEY"], "key-1")
 
@@ -110,7 +110,7 @@ class AdvancedTests(unittest.TestCase):
         self.save({"max_chunks": "777", "max_upload_mb": "9"})
         code = (
             "import os, backend.main;"
-            "print(os.environ['RAGFLOW_MAX_CHUNKS'], os.environ['RAGFLOW_MAX_UPLOAD_MB'])"
+            "print(os.environ['DOCFLOW_MAX_CHUNKS'], os.environ['DOCFLOW_MAX_UPLOAD_MB'])"
         )
         env = {key: value for key, value in os.environ.items() if key not in ENVS}
         result = subprocess.run(
@@ -153,7 +153,7 @@ class AdvancedTests(unittest.TestCase):
         self.assertFalse((Path(self.tmp.name) / "advanced_settings.json").exists())
 
     def test_an_invalid_environment_value_falls_back_to_the_default(self):
-        os.environ["RAGFLOW_MAX_CHUNKS"] = "abc"
+        os.environ["DOCFLOW_MAX_CHUNKS"] = "abc"
         self.assertEqual(max_chunks(), 0)
 
     def test_the_upload_limit_applies_from_the_saved_value(self):
@@ -173,11 +173,11 @@ class AdvancedTests(unittest.TestCase):
         self.assertFalse(vectors._remote())
 
     def test_allowed_hosts_feed_the_mcp_transport_security(self):
-        self.save({"mcp_allowed_hosts": " ragflow.example.com , other.example.com "})
-        self.assertEqual(advanced.hosts(), ["ragflow.example.com", "other.example.com"])
+        self.save({"mcp_allowed_hosts": " docflow.example.com , other.example.com "})
+        self.assertEqual(advanced.hosts(), ["docflow.example.com", "other.example.com"])
         settings = mcp_server.transport_security()
         self.assertTrue(settings.enable_dns_rebinding_protection)
-        self.assertIn("ragflow.example.com:*", settings.allowed_hosts)
+        self.assertIn("docflow.example.com:*", settings.allowed_hosts)
 
 
 if __name__ == "__main__":

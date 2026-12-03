@@ -49,7 +49,7 @@ export default function App() {
 
   useEffect(() => {
     if (route.name !== "home" || !loaded || bases.length === 0) return
-    const last = localStorage.getItem("ragflow:last-kb")
+    const last = localStorage.getItem("docflow:last-kb")
     const target = bases.find((item) => item.id === last) || bases[0]
     window.location.replace(`#/kb/${target.id}`)
   }, [route, loaded, bases])
@@ -61,7 +61,7 @@ export default function App() {
       <aside className="sidebar">
         <a className="brand" href="#/">
           <span className="logo" aria-hidden="true" />
-          RAGFlow
+          DocFlow
         </a>
         <a className="button new" href="#/new">
           <Icon name="plus" /> New knowledge base

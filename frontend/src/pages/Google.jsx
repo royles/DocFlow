@@ -59,7 +59,7 @@ export default function Google() {
   const onDisconnect = () =>
     run("disconnect", async () => {
       adopt(await api.googleDisconnect())
-      setNotice("Disconnected. RAGFlow no longer has access to your Drive.")
+      setNotice("Disconnected. DocFlow no longer has access to your Drive.")
     })
 
   if (!status) {
@@ -70,7 +70,7 @@ export default function Google() {
     <div className="workspace narrow">
       <div className="section-head">
         <h1>Google Drive</h1>
-        <p>Pick files from Drive and load them into a knowledge base. Access is read-only: RAGFlow can read files but never change or delete them.</p>
+        <p>Pick files from Drive and load them into a knowledge base. Access is read-only: DocFlow can read files but never change or delete them.</p>
       </div>
       {error ? <p className="banner">{error}</p> : null}
       {notice ? <p className="notice">{notice}</p> : null}
@@ -91,7 +91,7 @@ export default function Google() {
             )}
           </p>
           <p className="hint">
-            One Google account is connected for the whole app, so anyone who can open RAGFlow can import files from it. In a
+            One Google account is connected for the whole app, so anyone who can open DocFlow can import files from it. In a
             knowledge base, choose <b>Manage</b>, then <b>Google Drive</b>.
           </p>
           <div className="row">

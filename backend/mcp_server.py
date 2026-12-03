@@ -16,9 +16,9 @@ from backend import advanced, audit, service
 from backend.errors import BadRequest, NotFound
 
 mcp = MCPServer(
-    "RAGFlow",
+    "DocFlow",
     instructions=(
-        "RAGFlow answers questions from knowledge bases the user has built. "
+        "DocFlow answers questions from knowledge bases the user has built. "
         "Call list_knowledge_bases, then ask_knowledge_base. "
         "The answer is grounded in retrieved passages. "
         "Use search_knowledge_base when you want the passages and will write the answer yourself."
@@ -31,7 +31,7 @@ def transport_security() -> TransportSecuritySettings:
 
     On Cloudera AI the public application hostname is assigned at deploy time
     and the process only binds to loopback. Host checking is turned off in
-    that case unless allowed hosts are set on the Advanced page (RAGFLOW_MCP_ALLOWED_HOSTS).
+    that case unless allowed hosts are set on the Advanced page (DOCFLOW_MCP_ALLOWED_HOSTS).
     """
     extra = advanced.hosts()
     if os.environ.get("CDSW_APP_PORT", "").strip() and not extra:
@@ -89,7 +89,7 @@ def search_knowledge_base(knowledge_base: str, question: str, top_k: int = 5) ->
 def ask_knowledge_base(knowledge_base: str, question: str, top_k: int = 5) -> dict:
     """Answer a question from one knowledge base, grounded in retrieved passages.
 
-    When an LLM is configured in RAGFlow's Models settings (AWS Bedrock or an
+    When an LLM is configured in DocFlow's Models settings (AWS Bedrock or an
     OpenAI-compatible API), that model writes the answer and is told to use
     only the passages. Otherwise the passages themselves are returned. A
     configured re-rank model reorders the passages first. knowledge_base is an

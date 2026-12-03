@@ -8,6 +8,7 @@ import sqlite3
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 
 from backend.settings import data_dir
@@ -28,9 +29,24 @@ _init_lock = threading.Lock()
 _ready: set[str] = set()
 
 
+def _database() -> Path:
+    """`docflow.db`, renamed from `ragflow.db` on first use after the rename."""
+    folder = data_dir()
+    database = folder / "docflow.db"
+    legacy = folder / "ragflow.db"
+    if not database.exists() and legacy.exists():
+        with _init_lock:
+            if not database.exists() and legacy.exists():
+                for suffix in ("", "-wal", "-shm", "-journal"):
+                    old = folder / f"ragflow.db{suffix}"
+                    if old.exists():
+                        old.rename(folder / f"docflow.db{suffix}")
+    return database
+
+
 @contextmanager
 def connection() -> Iterator[sqlite3.Connection]:
-    database = data_dir() / "ragflow.db"
+    database = _database()
     key = str(database)
     # The schema is brought up to date once per database file. Doing it on every
     # connection let two requests race to add the same column after an upgrade.

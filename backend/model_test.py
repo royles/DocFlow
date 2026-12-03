@@ -55,7 +55,7 @@ def _check_llm(cfg: dict) -> str:
 def _check_embedding(cfg: dict) -> str:
     section = cfg["embedding"]
     vector = embeddings.embed(
-        section["provider"], section["model"], int(section["dimensions"]), ["RAGFlow connection test"], "query", cfg
+        section["provider"], section["model"], int(section["dimensions"]), ["DocFlow connection test"], "query", cfg
     )[0]
     return f"Returned a {len(vector)}-dimension vector."
 

@@ -66,7 +66,7 @@ export default function Advanced() {
       <div className="section-head">
         <h1>Advanced</h1>
         <p>
-          Overrides for the environment variables RAGFlow reads. A value saved here wins over the variable, and is kept on
+          Overrides for the environment variables DocFlow reads. A value saved here wins over the variable, and is kept on
           the server and put back into the environment each time the app starts. Clear a field to go back to the
           environment or the default.
         </p>

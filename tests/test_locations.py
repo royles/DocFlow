@@ -6,7 +6,7 @@ import unittest
 
 import httpx
 
-os.environ.setdefault("RAGFLOW_DATA_DIR", tempfile.mkdtemp(prefix="ragflow-import-"))
+os.environ.setdefault("DOCFLOW_DATA_DIR", tempfile.mkdtemp(prefix="docflow-import-"))
 
 from backend.chunking import chunk_located, chunk_text
 from backend.extract import describe, extract
@@ -100,7 +100,7 @@ class LocationTests(unittest.TestCase):
     def setUp(self):
         close_client()
         self.tmp = tempfile.TemporaryDirectory()
-        os.environ["RAGFLOW_DATA_DIR"] = self.tmp.name
+        os.environ["DOCFLOW_DATA_DIR"] = self.tmp.name
         self.http = httpx.Client(base_url=self.app.url, timeout=60)
         self.kb = self.http.post("/api/knowledge-bases", json={"name": "Where", "chunk_size": 100, "chunk_overlap": 0}).json()
 

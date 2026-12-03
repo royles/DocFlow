@@ -9,7 +9,7 @@ from unittest import mock
 
 import httpx
 
-os.environ.setdefault("RAGFLOW_DATA_DIR", tempfile.mkdtemp(prefix="ragflow-import-"))
+os.environ.setdefault("DOCFLOW_DATA_DIR", tempfile.mkdtemp(prefix="docflow-import-"))
 
 from backend import progress, service, vectors
 from backend.vectors import close_client
@@ -27,7 +27,7 @@ class ProgressTests(unittest.TestCase):
     def setUp(self):
         close_client()
         self.tmp = tempfile.TemporaryDirectory()
-        os.environ["RAGFLOW_DATA_DIR"] = self.tmp.name
+        os.environ["DOCFLOW_DATA_DIR"] = self.tmp.name
         self.http = httpx.Client(base_url=self.app.url, timeout=60)
         self.http.put("/api/advanced", json={"values": {"embed_workers": "1"}})
         self.kb = self.http.post("/api/knowledge-bases", json={"name": "Big", "chunk_size": 100, "chunk_overlap": 0}).json()

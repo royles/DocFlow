@@ -27,7 +27,7 @@ _originals: dict[str, str | None] = {}
 SETTINGS = [
     {
         "key": "max_upload_mb",
-        "env": "RAGFLOW_MAX_UPLOAD_MB",
+        "env": "DOCFLOW_MAX_UPLOAD_MB",
         "group": "Uploads and indexing",
         "label": "Largest upload (MB)",
         "type": "int",
@@ -37,7 +37,7 @@ SETTINGS = [
     },
     {
         "key": "max_chunks",
-        "env": "RAGFLOW_MAX_CHUNKS",
+        "env": "DOCFLOW_MAX_CHUNKS",
         "group": "Uploads and indexing",
         "label": "Most chunks per upload",
         "type": "int",
@@ -47,7 +47,7 @@ SETTINGS = [
     },
     {
         "key": "embed_workers",
-        "env": "RAGFLOW_EMBED_WORKERS",
+        "env": "DOCFLOW_EMBED_WORKERS",
         "group": "Uploads and indexing",
         "label": "Parallel embedding requests",
         "type": "int",
@@ -57,7 +57,7 @@ SETTINGS = [
     },
     {
         "key": "url_allow_private",
-        "env": "RAGFLOW_URL_ALLOW_PRIVATE",
+        "env": "DOCFLOW_URL_ALLOW_PRIVATE",
         "group": "Uploads and indexing",
         "label": "Allow URLs on private networks (1 = yes)",
         "type": "int",
@@ -67,7 +67,7 @@ SETTINGS = [
     },
     {
         "key": "followup_count",
-        "env": "RAGFLOW_FOLLOWUP_QUESTIONS",
+        "env": "DOCFLOW_FOLLOWUP_QUESTIONS",
         "group": "Answers",
         "label": "Suggested follow-up questions",
         "type": "int",
@@ -77,7 +77,7 @@ SETTINGS = [
     },
     {
         "key": "audit_retention_days",
-        "env": "RAGFLOW_AUDIT_RETENTION_DAYS",
+        "env": "DOCFLOW_AUDIT_RETENTION_DAYS",
         "group": "Audit log",
         "label": "Keep answers for (days)",
         "type": "int",
@@ -106,7 +106,7 @@ SETTINGS = [
     },
     {
         "key": "mcp_allowed_hosts",
-        "env": "RAGFLOW_MCP_ALLOWED_HOSTS",
+        "env": "DOCFLOW_MCP_ALLOWED_HOSTS",
         "group": "Agents (MCP)",
         "label": "Allowed hosts for /mcp",
         "type": "hosts",
@@ -119,7 +119,7 @@ _BY_KEY = {item["key"]: item for item in SETTINGS}
 
 # Fixed when the app starts. Shown for reference, not editable here.
 READ_ONLY = [
-    ("RAGFLOW_DATA_DIR", "Data directory", "Where the catalog, audit log, index and saved settings live. It cannot be changed from inside itself."),
+    ("DOCFLOW_DATA_DIR", "Data directory", "Where the catalog, audit log, index and saved settings live. It cannot be changed from inside itself."),
     ("CDSW_APP_PORT", "Application port", "Set by Cloudera AI. The UI, API and /mcp are served on 127.0.0.1 at this port."),
     ("CDSW_MASTER_IP", "Master address", "Set by Cloudera AI. Workers started with cdsw.workers talk back to this address."),
 ]
@@ -226,7 +226,7 @@ def public() -> dict:
     return {
         "groups": groups,
         "environment": [
-            {"env": env, "label": label, "help": text, "value": os.environ.get(env, "").strip() or ("data" if env == "RAGFLOW_DATA_DIR" else "")}
+            {"env": env, "label": label, "help": text, "value": os.environ.get(env, "").strip() or ("data" if env == "DOCFLOW_DATA_DIR" else "")}
             for env, label, text in READ_ONLY
         ],
     }
@@ -272,7 +272,7 @@ def _validate(spec: dict, text: str) -> str:
     if spec["type"] == "hosts":
         items = [item.strip() for item in text.split(",") if item.strip()]
         if not items or not all(_HOST.match(item) for item in items):
-            raise BadRequest(f"{label} must be comma-separated host names, such as ragflow.example.com.")
+            raise BadRequest(f"{label} must be comma-separated host names, such as docflow.example.com.")
         return ",".join(items)
     if len(text) > 500:
         raise BadRequest(f"{label} is too long.")

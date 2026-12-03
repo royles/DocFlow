@@ -13,18 +13,18 @@ from pathlib import Path
 
 
 def project_root() -> Path:
-    """The RAGFlow folder: beside this file, else found from the working directory."""
+    """The DocFlow folder: beside this file, else found from the working directory."""
     try:
         return Path(__file__).resolve().parent
     except NameError:
         pass
-    configured = os.environ.get("RAGFLOW_ROOT", "").strip()
+    configured = (os.environ.get("DOCFLOW_ROOT") or os.environ.get("RAGFLOW_ROOT") or "").strip()
     here = Path.cwd().resolve()
     for folder in ([Path(configured)] if configured else []) + [here, *here.parents]:
         if (folder / "backend" / "main.py").is_file():
             return folder
     raise SystemExit(
-        "Could not find the RAGFlow project. Change to the project folder first, or set RAGFLOW_ROOT to its path."
+        "Could not find the DocFlow project. Change to the project folder first, or set DOCFLOW_ROOT to its path."
     )
 
 
@@ -45,7 +45,7 @@ def port() -> int:
 
 def main() -> "uvicorn.Server | None":
     chosen = port()
-    print(f"RAGFlow listening on http://127.0.0.1:{chosen}", flush=True)
+    print(f"DocFlow listening on http://127.0.0.1:{chosen}", flush=True)
     print(f"MCP endpoint http://127.0.0.1:{chosen}/mcp", flush=True)
     try:
         asyncio.get_running_loop()
@@ -55,7 +55,7 @@ def main() -> "uvicorn.Server | None":
     # A notebook already runs an event loop, and uvicorn.run would fail inside it.
     # Serve from a background thread so the cell returns and the app keeps running.
     server = uvicorn.Server(uvicorn.Config("backend.main:app", host="127.0.0.1", port=chosen, workers=1))
-    threading.Thread(target=server.run, name="ragflow", daemon=True).start()
+    threading.Thread(target=server.run, name="docflow", daemon=True).start()
     print("Running in the background. To stop it: server.should_exit = True", flush=True)
     return server
 

@@ -19,7 +19,7 @@ import re
 
 from backend import advanced, audit, db, model_settings, models, vectors
 
-log = logging.getLogger("ragflow")
+log = logging.getLogger("docflow")
 
 KINDS = ("deeper", "clarify", "related")
 MAX_QUESTION_CHARS = 200

@@ -16,7 +16,7 @@ export default function Agents() {
     <main className="workspace narrow">
       <div className="section-head">
         <h1>Agents</h1>
-        <p>Model agents can call RAGFlow over MCP and get the same grounded answers as this app.</p>
+        <p>Model agents can call DocFlow over MCP and get the same grounded answers as this app.</p>
       </div>
       {error ? <p className="banner">{error}</p> : null}
       {agent ? (
@@ -34,7 +34,7 @@ export default function Agents() {
           </ul>
           <pre className="snippet-code">{`{
   "mcpServers": {
-    "ragflow": { "url": "${window.location.origin}${agent.mcp_path}" }
+    "docflow": { "url": "${window.location.origin}${agent.mcp_path}" }
   }
 }`}</pre>
         </section>

@@ -26,7 +26,7 @@ MAX_REDIRECTS = 5
 MAX_SECONDS = 120
 MAX_NAME = 100
 TIMEOUT = httpx.Timeout(30.0, connect=10.0)
-HEADERS = {"User-Agent": "RAGFlow-Importer/1.0", "Accept": "text/html,application/pdf,text/*;q=0.9,*/*;q=0.5"}
+HEADERS = {"User-Agent": "DocFlow-Importer/1.0", "Accept": "text/html,application/pdf,text/*;q=0.9,*/*;q=0.5"}
 
 _DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 _TYPES = {
@@ -113,12 +113,12 @@ def _read(response: httpx.Response, started: float) -> bytes:
     limit = max_upload_bytes()
     declared = response.headers.get("content-length", "")
     if limit and declared.isdigit() and int(declared) > limit:
-        raise BadRequest(f"That file is larger than {limit // (1024 * 1024)} MB (RAGFLOW_MAX_UPLOAD_MB).")
+        raise BadRequest(f"That file is larger than {limit // (1024 * 1024)} MB (DOCFLOW_MAX_UPLOAD_MB).")
     data = bytearray()
     for part in response.iter_bytes():
         data += part
         if limit and len(data) > limit:
-            raise BadRequest(f"That file is larger than {limit // (1024 * 1024)} MB (RAGFLOW_MAX_UPLOAD_MB).")
+            raise BadRequest(f"That file is larger than {limit // (1024 * 1024)} MB (DOCFLOW_MAX_UPLOAD_MB).")
         if time.monotonic() - started > MAX_SECONDS:
             raise BadRequest(f"The download took longer than {MAX_SECONDS} seconds.")
     if not data:

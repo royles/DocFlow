@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 def project_root() -> Path:
-    """The RAGFlow folder. Also works when the code is run in a notebook cell, where `__file__` is not defined."""
+    """The DocFlow folder. Also works when the code is run in a notebook cell, where `__file__` is not defined."""
     try:
         return Path(__file__).resolve().parents[1]
     except NameError:
@@ -14,7 +14,7 @@ def project_root() -> Path:
         for folder in (here, *here.parents):
             if (folder / "requirements.txt").is_file():
                 return folder
-        raise SystemExit("Change to the RAGFlow project folder first.")
+        raise SystemExit("Change to the DocFlow project folder first.")
 
 
 ROOT = project_root()

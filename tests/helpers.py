@@ -40,7 +40,7 @@ _shared: Server | None = None
 
 
 def shared_app_server() -> Server:
-    """The RAGFlow app, started once per process.
+    """The DocFlow app, started once per process.
 
     The MCP session manager can only run once per app object, so every test
     module has to share one server.

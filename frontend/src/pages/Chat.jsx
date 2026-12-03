@@ -8,7 +8,7 @@ const TOP_K = 5
 let nextTurn = 0
 
 // The saved chat to reopen for a knowledge base. "new" means the user left on an empty chat.
-const rememberKey = (id) => `ragflow:chat:${id}`
+const rememberKey = (id) => `docflow:chat:${id}`
 
 const fromServer = (turn) => ({ id: `saved-${turn.id}`, question: turn.question, status: "done", result: turn.result, interaction: turn.interaction })
 
@@ -47,7 +47,7 @@ export default function Chat({ id }) {
 
   useEffect(() => {
     let active = true
-    localStorage.setItem("ragflow:last-kb", id)
+    localStorage.setItem("docflow:last-kb", id)
     async function load() {
       try {
         const [next, list] = await Promise.all([api.getKnowledgeBase(id), api.listConversations(id)])

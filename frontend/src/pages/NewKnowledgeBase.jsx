@@ -64,7 +64,7 @@ export default function NewKnowledgeBase({ welcome, onChange }) {
   return (
     <main className="workspace narrow">
       <div className="section-head">
-        <h1>{welcome ? "Welcome to RAGFlow" : "New knowledge base"}</h1>
+        <h1>{welcome ? "Welcome to DocFlow" : "New knowledge base"}</h1>
         <p>
           {welcome
             ? "Create a knowledge base, add documents, then ask questions and get answers grounded in them."

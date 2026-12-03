@@ -1,4 +1,4 @@
-# RAGFlow
+# DocFlow
 
 Knowledge bases for Cloudera AI. Create a base, choose how documents are split, and search them with Qdrant. Ask from the React UI, the REST API, or MCP. The same retrieval function answers all three.
 
@@ -44,7 +44,7 @@ With an LLM, up to three **follow-up questions** appear under the latest answer;
 
 Chats are saved per knowledge base, on the server, so they survive reloads, switching knowledge bases, and restarts. The last chat reopens when you return. **New chat** starts another; **History** lists the saved chats for that knowledge base, to reopen or delete. Ratings and scores are restored with each answer. Deleting a chat keeps its audit-log entries; deleting a knowledge base removes its chats, and audit retention (`AUDIT_RETENTION_DAYS`) also removes chats that no longer have entries.
 
-**Web address or text** (Manage, next to Upload) adds documents without a file. Paste one or more addresses, one per line: web pages (read as text, without menus, scripts and footers, named by their title), PDF, Word, CSV, Markdown and text files, with the address kept and shown as a link on the document and its citations. Google Docs and Drive links use your Google Drive connection. The server only fetches public internet addresses: loopback, private ranges and link-local addresses such as cloud metadata are refused, checked again on every redirect. Turn on **Allow URLs on private networks** in Advanced (`RAGFLOW_URL_ALLOW_PRIVATE`) to import from an internal site. Downloads follow up to 5 redirects and respect the upload size limit. **Paste text** saves what you type as a text document (title optional), chunked and cited by line like any other text file.
+**Web address or text** (Manage, next to Upload) adds documents without a file. Paste one or more addresses, one per line: web pages (read as text, without menus, scripts and footers, named by their title), PDF, Word, CSV, Markdown and text files, with the address kept and shown as a link on the document and its citations. Google Docs and Drive links use your Google Drive connection. The server only fetches public internet addresses: loopback, private ranges and link-local addresses such as cloud metadata are refused, checked again on every redirect. Turn on **Allow URLs on private networks** in Advanced (`DOCFLOW_URL_ALLOW_PRIVATE`) to import from an internal site. Downloads follow up to 5 redirects and respect the upload size limit. **Paste text** saves what you type as a text document (title optional), chunked and cited by line like any other text file.
 
 Uploads show a tracker per file. After the bytes arrive it shows live indexing progress: how many chunks the file produced, how many are embedded, and how many are in the vector store (chunks go through in batches of 64). Embedding runs in parallel: batches are embedded and stored on several threads at once, up to **Parallel embedding requests** across all files being indexed (Advanced, default 8). Bedrock Cohere Embed sends 96 chunks per request; Titan takes one text per request, so it gains the most from more threads. If the service throttles, requests retry with back-off, and lowering the setting helps. A file is all or nothing: if indexing fails part way, the chunks already stored are removed. Progress is held in memory under an id the browser sends (`X-Upload-Id`, read at `GET /api/uploads/{id}`).
 
@@ -58,37 +58,37 @@ The **Advanced** page (`#/advanced`) groups the environment-variable overrides, 
 
 | Group | Setting | Variable |
 | --- | --- | --- |
-| Uploads and indexing | Largest upload (MB) | `RAGFLOW_MAX_UPLOAD_MB` |
-| Uploads and indexing | Most chunks per upload | `RAGFLOW_MAX_CHUNKS` |
-| Uploads and indexing | Parallel embedding requests (default 8) | `RAGFLOW_EMBED_WORKERS` |
-| Uploads and indexing | Allow URLs on private networks (default off) | `RAGFLOW_URL_ALLOW_PRIVATE` |
-| Answers | Suggested follow-up questions (0 = off) | `RAGFLOW_FOLLOWUP_QUESTIONS` |
-| Audit log | Keep answers for (days), applies after restart | `RAGFLOW_AUDIT_RETENTION_DAYS` |
+| Uploads and indexing | Largest upload (MB) | `DOCFLOW_MAX_UPLOAD_MB` |
+| Uploads and indexing | Most chunks per upload | `DOCFLOW_MAX_CHUNKS` |
+| Uploads and indexing | Parallel embedding requests (default 8) | `DOCFLOW_EMBED_WORKERS` |
+| Uploads and indexing | Allow URLs on private networks (default off) | `DOCFLOW_URL_ALLOW_PRIVATE` |
+| Answers | Suggested follow-up questions (0 = off) | `DOCFLOW_FOLLOWUP_QUESTIONS` |
+| Audit log | Keep answers for (days), applies after restart | `DOCFLOW_AUDIT_RETENTION_DAYS` |
 | Vector store | Qdrant server URL and API key | `QDRANT_URL`, `QDRANT_API_KEY` |
-| Agents (MCP) | Allowed hosts for `/mcp`, applies after restart | `RAGFLOW_MCP_ALLOWED_HOSTS` |
+| Agents (MCP) | Allowed hosts for `/mcp`, applies after restart | `DOCFLOW_MCP_ALLOWED_HOSTS` |
 
-A saved value wins over the environment variable, which wins over the default. Saved values are kept in `data/advanced_settings.json` (mode 0600; the Qdrant key is never sent back to the browser), so they survive restarts. On every start, and after every save, they are written back into the process environment, so anything that reads the variable directly sees them. Clearing a field puts the environment's own value back. Secrets and the other variables RAGFlow reads (`RAGFLOW_DATA_DIR`, `CDSW_APP_PORT`, `CDSW_MASTER_IP`) are shown for reference when they cannot be changed from inside the app. Bedrock, OpenAI and Google credentials have their own pages.
+A saved value wins over the environment variable, which wins over the default. Saved values are kept in `data/advanced_settings.json` (mode 0600; the Qdrant key is never sent back to the browser), so they survive restarts. On every start, and after every save, they are written back into the process environment, so anything that reads the variable directly sees them. Clearing a field puts the environment's own value back. Secrets and the other variables DocFlow reads (`DOCFLOW_DATA_DIR`, `CDSW_APP_PORT`, `CDSW_MASTER_IP`) are shown for reference when they cannot be changed from inside the app. Bedrock, OpenAI and Google credentials have their own pages.
 
 ## Google Drive
 
 Connect Google Drive once, then pick files from it in any knowledge base: **Manage**, **Google Drive**. The picker browses My Drive and Shared with me, searches by name, and imports several files at once through the same progress tracker as uploads. Text, Markdown, CSV, PDF and DOCX files are downloaded as they are. Google Docs and Slides are exported as text, and Sheets as CSV.
 
-Access is **read-only**: the only scope requested is `https://www.googleapis.com/auth/drive.readonly`, so RAGFlow can read files but never change or delete them. Sign-in is the OAuth 2.0 authorization-code flow with PKCE and a single-use `state`. The refresh token is kept in `data/google_drive.json` (mode 0600) and is never sent to the browser. **Disconnect** on the Google Drive page revokes the grant.
+Access is **read-only**: the only scope requested is `https://www.googleapis.com/auth/drive.readonly`, so DocFlow can read files but never change or delete them. Sign-in is the OAuth 2.0 authorization-code flow with PKCE and a single-use `state`. The refresh token is kept in `data/google_drive.json` (mode 0600) and is never sent to the browser. **Disconnect** on the Google Drive page revokes the grant.
 
 Setup, on the Google Drive page (`#/google`):
 
 1. In Google Cloud Console enable the **Google Drive API** and create an **OAuth client ID** of type **Web application**.
-2. Add the redirect URI shown on the page as an **Authorized redirect URI**. It is the app's own address plus `/api/google/callback`, for example `https://ragflow.<your-domain>/api/google/callback` on Cloudera AI. Google requires HTTPS except for loopback addresses.
+2. Add the redirect URI shown on the page as an **Authorized redirect URI**. It is the app's own address plus `/api/google/callback`, for example `https://docflow.<your-domain>/api/google/callback` on Cloudera AI. Google requires HTTPS except for loopback addresses.
 3. While the OAuth consent screen is in testing, add the accounts that will sign in as test users. `drive.readonly` is a restricted scope, so a public app needs Google's verification, whereas an Internal app in a Workspace organisation does not.
 4. Paste the client ID and secret on the page, save, and press **Connect Google Drive**. `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` work too.
 
-One Google account is connected for the whole app, so anyone who can open RAGFlow can import from it. Restrict who can open the application in Cloudera AI accordingly. The server needs outbound access to `accounts.google.com`, `oauth2.googleapis.com` and `www.googleapis.com`.
+One Google account is connected for the whole app, so anyone who can open DocFlow can import from it. Restrict who can open the application in Cloudera AI accordingly. The server needs outbound access to `accounts.google.com`, `oauth2.googleapis.com` and `www.googleapis.com`.
 
 ## Quality: feedback, audit, and scores
 
 Under each answer, **thumbs up/down** record a rating. A thumbs-down offers an optional reason (incorrect, incomplete, wrong sources, unclear, other) and a comment. Votes never change retrieval by themselves. They label real answers for people to review.
 
-Every answer is written to an **audit log** in `data/ragflow.db` with the question, the answer, the cited passages, the models and chunk settings used, the source (UI, MCP, or API), and the time. Feedback is append-only: changing or withdrawing a vote adds an event, so the history is kept and the latest event is the current rating. The log outlives the knowledge base it came from. Set `RAGFLOW_AUDIT_RETENTION_DAYS` to delete older answers at startup (default `0`, keep everything).
+Every answer is written to an **audit log** in `data/docflow.db` with the question, the answer, the cited passages, the models and chunk settings used, the source (UI, MCP, or API), and the time. Feedback is append-only: changing or withdrawing a vote adds an event, so the history is kept and the latest event is the current rating. The log outlives the knowledge base it came from. Set `DOCFLOW_AUDIT_RETENTION_DAYS` to delete older answers at startup (default `0`, keep everything).
 
 Each LLM-written answer is scored in the background, so answers are never slowed. The judge defaults to **Same as the LLM**; set a different model on the Models page for an independent check, or **None** to score only on request (an answer then shows a **Score faithfulness and relevance** button, which uses the LLM). Each answer shows both scores as chips, with the claim-by-claim check and the judge's reason underneath:
 
@@ -101,7 +101,7 @@ The **Quality** page (`#/quality`) shows approval rate and average scores, filte
 
 ## Run on Cloudera AI
 
-Import the repository as a project (prototype tasks are in `.project-metadata.yaml`). The install job runs `scripts/install.py` in the project runtime. It does not create a virtualenv. The application script is `start.py`. It listens on `127.0.0.1:$CDSW_APP_PORT`. The code also runs when pasted into a notebook or session cell, where `__file__` does not exist: it finds the project from the working directory (or `RAGFLOW_ROOT`), and because a notebook already has an event loop it serves from a background thread and returns, instead of blocking the cell.
+Import the repository as a project (prototype tasks are in `.project-metadata.yaml`). The install job runs `scripts/install.py` in the project runtime. It does not create a virtualenv. The application script is `start.py`. It listens on `127.0.0.1:$CDSW_APP_PORT`. The code also runs when pasted into a notebook or session cell, where `__file__` does not exist: it finds the project from the working directory (or `DOCFLOW_ROOT`), and because a notebook already has an event loop it serves from a background thread and returns, instead of blocking the cell.
 
 Open the application from the project Applications tab. The React UI is the committed `frontend/dist`, so the runtime does not need Node.
 
@@ -130,11 +130,11 @@ CDSW_APP_PORT=8000 python3 start.py
 
 Open `http://127.0.0.1:8000`, where 8000 is whatever you set. Load the sample handbook from a knowledge base and ask “What is the Dublin warehouse code?”
 
-There is no limit on chunks per upload by default. Every chunk is embedded, and Bedrock embeddings are one request per chunk, so a very large file can take a long time and may outlast the platform proxy timeout. Set `RAGFLOW_MAX_CHUNKS` to cap it, or use a larger chunk size.
+There is no limit on chunks per upload by default. Every chunk is embedded, and Bedrock embeddings are one request per chunk, so a very large file can take a long time and may outlast the platform proxy timeout. Set `DOCFLOW_MAX_CHUNKS` to cap it, or use a larger chunk size.
 
 Select or drag several files onto a knowledge base's Documents panel to upload them together. They are indexed one at a time, and a file that fails is reported without stopping the rest.
 
-There is no file size limit by default. Uploads are read into memory, so set `RAGFLOW_MAX_UPLOAD_MB` to cap them if the runtime has little RAM. The platform proxy may also have its own request size limit.
+There is no file size limit by default. Uploads are read into memory, so set `DOCFLOW_MAX_UPLOAD_MB` to cap them if the runtime has little RAM. The platform proxy may also have its own request size limit.
 
 Vectors are stored in `data/` unless `QDRANT_URL` points at a Qdrant server.
 
@@ -155,12 +155,12 @@ Agents call Streamable HTTP at `/mcp` on the same port as the UI.
 
 `ask_knowledge_base` uses the LLM from the Models page when one is set, after re-ranking if a re-rank model is set. Otherwise it returns the passages. `knowledge_base` is an id, or a name when that name is unique.
 
-On Cloudera AI the process binds to loopback and the platform proxies the public hostname, so `/mcp` accepts that hostname. Set `RAGFLOW_MCP_ALLOWED_HOSTS` (comma-separated) to restrict the Host header. Loopback and `CDSW_MASTER_IP` stay allowed.
+On Cloudera AI the process binds to loopback and the platform proxies the public hostname, so `/mcp` accepts that hostname. Set `DOCFLOW_MCP_ALLOWED_HOSTS` (comma-separated) to restrict the Host header. Loopback and `CDSW_MASTER_IP` stay allowed.
 
 ```json
 {
   "mcpServers": {
-    "ragflow": {
+    "docflow": {
       "url": "http://127.0.0.1:<CDSW_APP_PORT>/mcp"
     }
   }

@@ -31,8 +31,8 @@ time.sleep(60)
 
 class StartTests(unittest.TestCase):
     def env(self, port):
-        env = {key: value for key, value in os.environ.items() if not key.startswith(("RAGFLOW_", "CDSW_"))}
-        env.update(CDSW_APP_PORT=str(port), RAGFLOW_DATA_DIR=tempfile.mkdtemp(prefix="ragflow-start-"), START_PY=str(ROOT / "start.py"))
+        env = {key: value for key, value in os.environ.items() if not key.startswith(("DOCFLOW_", "CDSW_"))}
+        env.update(CDSW_APP_PORT=str(port), DOCFLOW_DATA_DIR=tempfile.mkdtemp(prefix="docflow-start-"), START_PY=str(ROOT / "start.py"))
         return env
 
     def wait_healthy(self, port, process):
@@ -80,12 +80,12 @@ class StartTests(unittest.TestCase):
             timeout=60,
         )
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("RAGFLOW_ROOT", result.stderr)
+        self.assertIn("DOCFLOW_ROOT", result.stderr)
 
-    def test_ragflow_root_points_a_cell_at_the_project(self):
+    def test_docflow_root_points_a_cell_at_the_project(self):
         port = free_port()
         env = self.env(port)
-        env["RAGFLOW_ROOT"] = str(ROOT)
+        env["DOCFLOW_ROOT"] = str(ROOT)
         process = subprocess.Popen([sys.executable, "-c", CELL], cwd=tempfile.gettempdir(), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         try:
             self.wait_healthy(port, process)

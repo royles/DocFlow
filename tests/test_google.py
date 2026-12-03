@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlparse
 
 import httpx
 
-os.environ.setdefault("RAGFLOW_DATA_DIR", tempfile.mkdtemp(prefix="ragflow-import-"))
+os.environ.setdefault("DOCFLOW_DATA_DIR", tempfile.mkdtemp(prefix="docflow-import-"))
 
 from backend import google_drive
 from backend.vectors import close_client
@@ -31,8 +31,8 @@ class GoogleDriveTests(unittest.TestCase):
     def setUp(self):
         close_client()
         self.tmp = tempfile.TemporaryDirectory()
-        os.environ["RAGFLOW_DATA_DIR"] = self.tmp.name
-        for name in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "RAGFLOW_MAX_UPLOAD_MB"):
+        os.environ["DOCFLOW_DATA_DIR"] = self.tmp.name
+        for name in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "DOCFLOW_MAX_UPLOAD_MB"):
             os.environ.pop(name, None)
         os.environ["GOOGLE_OAUTH_AUTH_URL"] = self.google.url + "/auth"
         os.environ["GOOGLE_OAUTH_TOKEN_URL"] = self.google.url + "/token"
@@ -199,7 +199,7 @@ class GoogleDriveTests(unittest.TestCase):
     def test_upload_size_limit_applies_before_downloading(self):
         self.connect()
         kb = self.kb()
-        os.environ["RAGFLOW_MAX_UPLOAD_MB"] = "1"
+        os.environ["DOCFLOW_MAX_UPLOAD_MB"] = "1"
         fake_google.FILES["f_big"] = {"name": "big.txt", "mimeType": "text/plain", "parents": ["root"], "body": b"x" * (2 * 1024 * 1024)}
         try:
             response = self.http.post(f"/api/knowledge-bases/{kb['id']}/documents/google-drive", json={"file_id": "f_big"})

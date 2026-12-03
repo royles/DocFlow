@@ -11,7 +11,7 @@ from pathlib import Path
 import httpx
 from docx import Document
 
-os.environ.setdefault("RAGFLOW_DATA_DIR", tempfile.mkdtemp(prefix="ragflow-import-"))
+os.environ.setdefault("DOCFLOW_DATA_DIR", tempfile.mkdtemp(prefix="docflow-import-"))
 
 from backend.bedrock import embedding_request
 from backend.chunking import chunk_text
@@ -58,7 +58,7 @@ class AppTests(unittest.TestCase):
     def setUp(self):
         close_client()
         self.tmp = tempfile.TemporaryDirectory()
-        os.environ["RAGFLOW_DATA_DIR"] = self.tmp.name
+        os.environ["DOCFLOW_DATA_DIR"] = self.tmp.name
         self.http = httpx.Client(base_url=f"http://127.0.0.1:{self.port}", timeout=30)
 
     def tearDown(self):
@@ -79,21 +79,21 @@ class AppTests(unittest.TestCase):
         self.assertGreater(response.json()["chunk_count"], 400)
 
     def test_chunk_limit_is_configurable(self):
-        with mock.patch.dict(os.environ, {"RAGFLOW_MAX_CHUNKS": "50"}):
+        with mock.patch.dict(os.environ, {"DOCFLOW_MAX_CHUNKS": "50"}):
             response = self.upload_big()
         self.assertEqual(response.status_code, 400)
         self.assertIn("The limit is 50", response.json()["detail"])
-        self.assertIn("RAGFLOW_MAX_CHUNKS", response.json()["detail"])
+        self.assertIn("DOCFLOW_MAX_CHUNKS", response.json()["detail"])
 
     def test_there_is_no_chunk_limit_by_default(self):
         with mock.patch.dict(os.environ):
-            os.environ.pop("RAGFLOW_MAX_CHUNKS", None)
+            os.environ.pop("DOCFLOW_MAX_CHUNKS", None)
             self.assertEqual(max_chunks(), 0)
             self.assertEqual(self.upload_big().status_code, 201)
 
     def test_bad_limit_values_mean_no_limit(self):
         for value in ("abc", "-5", "0"):
-            with mock.patch.dict(os.environ, {"RAGFLOW_MAX_CHUNKS": value}):
+            with mock.patch.dict(os.environ, {"DOCFLOW_MAX_CHUNKS": value}):
                 self.assertEqual(max_chunks(), 0)
 
     def test_health_and_ui(self):
@@ -102,7 +102,7 @@ class AppTests(unittest.TestCase):
         self.assertEqual(health.json()["mcp_path"], "/mcp")
         page = self.http.get("/")
         self.assertEqual(page.status_code, 200)
-        self.assertIn("RAGFlow", page.text)
+        self.assertIn("DocFlow", page.text)
 
     def test_create_sample_and_grounded_answer(self):
         created = self._create("Field notes", nn_algorithm="hnsw")
@@ -163,11 +163,11 @@ class AppTests(unittest.TestCase):
         url = f"/api/knowledge-bases/{created['id']}/documents"
         body = ("Dublin warehouse code DUB-14. " * 80000).encode()
         self.assertGreater(len(body), 2 * 1024 * 1024)
-        os.environ["RAGFLOW_MAX_UPLOAD_MB"] = "1"
+        os.environ["DOCFLOW_MAX_UPLOAD_MB"] = "1"
         try:
             rejected = self.http.post(url, files={"file": ("big.txt", body)})
         finally:
-            del os.environ["RAGFLOW_MAX_UPLOAD_MB"]
+            del os.environ["DOCFLOW_MAX_UPLOAD_MB"]
         self.assertEqual(rejected.status_code, 400)
         self.assertIn("1 MB", rejected.json()["detail"])
         self.assertEqual(self.http.post(url, files={"file": ("big.txt", body)}).status_code, 201)

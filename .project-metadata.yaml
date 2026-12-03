@@ -1,4 +1,4 @@
-name: RAGFlow
+name: DocFlow
 description: >
   Cloudera AI application for knowledge bases. Create a base, set chunk size,
   overlap, and the Qdrant nearest-neighbour algorithm, then ask grounded
@@ -9,7 +9,7 @@ prototype_version: "0.1"
 date: "2026-11-26"
 
 environment_variables:
-  RAGFLOW_DATA_DIR:
+  DOCFLOW_DATA_DIR:
     default: "data"
     description: Directory for the SQLite catalog and the embedded Qdrant index.
     required: false
@@ -45,11 +45,11 @@ environment_variables:
     default: ""
     description: Optional fallback base URL for an OpenAI-compatible server. Leave empty for api.openai.com.
     required: false
-  RAGFLOW_MAX_CHUNKS:
+  DOCFLOW_MAX_CHUNKS:
     default: "0"
     description: Optional cap on the chunks one upload may produce. 0 means no limit.
     required: false
-  RAGFLOW_MCP_ALLOWED_HOSTS:
+  DOCFLOW_MCP_ALLOWED_HOSTS:
     default: ""
     description: >
       Comma-separated Host headers allowed to call the MCP endpoint.
@@ -75,12 +75,12 @@ tasks:
     entity_label: install_dependencies
 
   - type: start_application
-    name: RAGFlow
+    name: DocFlow
     description: >
       Knowledge base UI, REST API, and MCP server. Binds to 127.0.0.1 and
       CDSW_APP_PORT. Agents call the MCP endpoint at /mcp.
-    entity_label: ragflow
-    subdomain: ragflow
+    entity_label: docflow
+    subdomain: docflow
     script: start.py
     kernel: python3
     cpu: 2

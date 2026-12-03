@@ -156,7 +156,7 @@ export default function Models() {
     <form className="workspace models" onSubmit={onSave}>
       <div className="section-head">
         <h1>Models</h1>
-        <p>Credentials and the models RAGFlow uses. Secrets are stored on the server and never shown again.</p>
+        <p>Credentials and the models DocFlow uses. Secrets are stored on the server and never shown again.</p>
       </div>
       {error ? <p className="banner">{error}</p> : null}
       {notice ? <p className="notice">{notice}</p> : null}

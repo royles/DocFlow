@@ -1,7 +1,7 @@
 """Google Drive as a document source, signed in with OAuth 2.0.
 
 One Google account is connected for the whole app. The flow is the standard
-authorization-code flow with PKCE and the read-only Drive scope, so RAGFlow can
+authorization-code flow with PKCE and the read-only Drive scope, so DocFlow can
 read files but never change them. The client id and secret come from the
 operator's own Google Cloud project, and the refresh token is kept in
 `data/google_drive.json` with owner-only permissions. Nothing secret is ever
@@ -171,7 +171,7 @@ def finish(code: str, state: str) -> dict:
     )
     refresh = reply.get("refresh_token") or saved.get("refresh_token")
     if not refresh:
-        raise BadRequest("Google did not return a refresh token. Remove RAGFlow at myaccount.google.com/permissions and connect again.")
+        raise BadRequest("Google did not return a refresh token. Remove DocFlow at myaccount.google.com/permissions and connect again.")
     with _lock:
         state_now = _load()
         state_now.update(refresh_token=refresh, **_access(reply))
@@ -246,7 +246,7 @@ def fetch(file_id: str) -> tuple[str, bytes]:
         raise BadRequest(f"{name}: unsupported file type {Path(name).suffix or '(none)'}.")
     limit = max_upload_bytes()
     if limit and int(meta.get("size") or 0) > limit:
-        raise BadRequest(f"{name} is larger than {limit // (1024 * 1024)} MB (RAGFLOW_MAX_UPLOAD_MB).")
+        raise BadRequest(f"{name} is larger than {limit // (1024 * 1024)} MB (DOCFLOW_MAX_UPLOAD_MB).")
     response = _api("GET", f"/files/{file_id}", params={"alt": "media", "supportsAllDrives": "true"})
     return name, response.content
 

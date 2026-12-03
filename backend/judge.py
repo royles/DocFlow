@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from backend import audit, followups, model_settings, models
 from backend.errors import BadRequest
 
-log = logging.getLogger("ragflow")
+log = logging.getLogger("docflow")
 
 MAX_PASSAGE_CHARS = 12000
 MAX_CLAIMS = 30

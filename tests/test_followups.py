@@ -7,7 +7,7 @@ import unittest
 
 import httpx
 
-os.environ.setdefault("RAGFLOW_DATA_DIR", tempfile.mkdtemp(prefix="ragflow-import-"))
+os.environ.setdefault("DOCFLOW_DATA_DIR", tempfile.mkdtemp(prefix="docflow-import-"))
 
 from backend import followups
 from backend.vectors import close_client
@@ -56,7 +56,7 @@ class FollowupTests(unittest.TestCase):
     def setUp(self):
         close_client()
         self.tmp = tempfile.TemporaryDirectory()
-        os.environ["RAGFLOW_DATA_DIR"] = self.tmp.name
+        os.environ["DOCFLOW_DATA_DIR"] = self.tmp.name
         fake_openai.judge_replies.clear()
         fake_openai.calls.clear()
         self.http = httpx.Client(base_url=self.app.url, timeout=30)

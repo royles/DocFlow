@@ -44,7 +44,7 @@ async def lifespan(_app: FastAPI):
         yield
 
 
-app = FastAPI(title="RAGFlow", lifespan=lifespan, redirect_slashes=False)
+app = FastAPI(title="DocFlow", lifespan=lifespan, redirect_slashes=False)
 for route in mcp_app.routes:
     app.router.routes.insert(0, route)
 
@@ -53,7 +53,7 @@ def _call_quietly(func) -> None:
     try:
         func()
     except Exception:
-        logging.getLogger("ragflow").exception("Startup task failed")
+        logging.getLogger("docflow").exception("Startup task failed")
 
 
 def _call(func):
@@ -326,7 +326,7 @@ def audit_export(kb_id: str = "", format: str = "jsonl") -> Response:
         media = "application/x-ndjson"
     else:
         body, media = _audit_csv(items), "text/csv"
-    return Response(body, media_type=media, headers={"Content-Disposition": f'attachment; filename="ragflow-audit.{format}"'})
+    return Response(body, media_type=media, headers={"Content-Disposition": f'attachment; filename="docflow-audit.{format}"'})
 
 
 _CSV_COLUMNS = (
@@ -356,7 +356,7 @@ def index():
     if page.is_file():
         return FileResponse(page)
     return {
-        "message": "RAGFlow API is running. Build frontend/ to serve the UI.",
+        "message": "DocFlow API is running. Build frontend/ to serve the UI.",
         "mcp_path": "/mcp",
     }
 

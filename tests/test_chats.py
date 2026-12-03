@@ -9,7 +9,7 @@ from pathlib import Path
 
 import httpx
 
-os.environ.setdefault("RAGFLOW_DATA_DIR", tempfile.mkdtemp(prefix="ragflow-import-"))
+os.environ.setdefault("DOCFLOW_DATA_DIR", tempfile.mkdtemp(prefix="docflow-import-"))
 
 from backend import audit, db
 from backend.vectors import close_client
@@ -32,7 +32,7 @@ class ChatTests(unittest.TestCase):
     def setUp(self):
         close_client()
         self.tmp = tempfile.TemporaryDirectory()
-        os.environ["RAGFLOW_DATA_DIR"] = self.tmp.name
+        os.environ["DOCFLOW_DATA_DIR"] = self.tmp.name
         fake_openai.judge_replies.clear()
         self.http = httpx.Client(base_url=self.app.url, timeout=30)
         body = {
@@ -162,7 +162,7 @@ class ChatTests(unittest.TestCase):
         self.assertEqual(self.http.get(f"/api/knowledge-bases/{kb['id']}/conversations").status_code, 404)
 
     def test_chats_survive_a_restart_of_the_database_connection_and_old_databases_are_upgraded(self):
-        database = Path(self.tmp.name) / "ragflow.db"
+        database = Path(self.tmp.name) / "docflow.db"
         with sqlite3.connect(database) as conn:
             conn.executescript(
                 """

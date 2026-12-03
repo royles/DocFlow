@@ -7,7 +7,7 @@ import threading
 import unittest
 from pathlib import Path
 
-os.environ.setdefault("RAGFLOW_DATA_DIR", tempfile.mkdtemp(prefix="ragflow-import-"))
+os.environ.setdefault("DOCFLOW_DATA_DIR", tempfile.mkdtemp(prefix="docflow-import-"))
 
 from backend import db
 
@@ -26,21 +26,21 @@ CREATE TABLE interactions (id TEXT PRIMARY KEY, created_at TEXT NOT NULL, source
 class MigrationTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.previous = os.environ.get("RAGFLOW_DATA_DIR")
-        os.environ["RAGFLOW_DATA_DIR"] = self.tmp.name
-        with sqlite3.connect(Path(self.tmp.name) / "ragflow.db") as conn:
+        self.previous = os.environ.get("DOCFLOW_DATA_DIR")
+        os.environ["DOCFLOW_DATA_DIR"] = self.tmp.name
+        with sqlite3.connect(Path(self.tmp.name) / "docflow.db") as conn:
             conn.executescript(OLD_SCHEMA)
 
     def tearDown(self):
-        os.environ["RAGFLOW_DATA_DIR"] = self.previous
+        os.environ["DOCFLOW_DATA_DIR"] = self.previous
         self.tmp.cleanup()
 
     def columns(self, table):
-        with sqlite3.connect(Path(self.tmp.name) / "ragflow.db") as conn:
+        with sqlite3.connect(Path(self.tmp.name) / "docflow.db") as conn:
             return {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
 
     def test_running_the_upgrade_again_is_harmless(self):
-        conn = sqlite3.connect(Path(self.tmp.name) / "ragflow.db")
+        conn = sqlite3.connect(Path(self.tmp.name) / "docflow.db")
         conn.row_factory = sqlite3.Row
         db._init(conn)
         db._init(conn)
@@ -49,15 +49,15 @@ class MigrationTests(unittest.TestCase):
         self.assertTrue({"conversation_id", "followups"} <= self.columns("interactions"))
 
     def test_a_column_added_by_someone_else_first_is_not_an_error(self):
-        with sqlite3.connect(Path(self.tmp.name) / "ragflow.db") as conn:
+        with sqlite3.connect(Path(self.tmp.name) / "docflow.db") as conn:
             conn.execute("ALTER TABLE documents ADD COLUMN source_url TEXT NOT NULL DEFAULT ''")
-        conn = sqlite3.connect(Path(self.tmp.name) / "ragflow.db")
+        conn = sqlite3.connect(Path(self.tmp.name) / "docflow.db")
         conn.row_factory = sqlite3.Row
         db._init(conn)
         conn.close()
 
     def test_many_requests_at_once_after_an_upgrade_all_succeed(self):
-        db._ready.discard(str(Path(self.tmp.name) / "ragflow.db"))
+        db._ready.discard(str(Path(self.tmp.name) / "docflow.db"))
         errors, barrier = [], threading.Barrier(16)
 
         def request():
@@ -77,7 +77,7 @@ class MigrationTests(unittest.TestCase):
         self.assertIn("source_url", self.columns("documents"))
 
     def test_the_upgrade_runs_once_per_database_not_per_connection(self):
-        key = str(Path(self.tmp.name) / "ragflow.db")
+        key = str(Path(self.tmp.name) / "docflow.db")
         db._ready.discard(key)
         calls = []
         real = db._init

@@ -10,9 +10,9 @@ export default defineConfig(({ command }) => {
   if (!port) {
     throw new Error("CDSW_APP_PORT must be set to run the Vite dev or preview server.")
   }
-  const api = process.env.RAGFLOW_API_URL
+  const api = process.env.DOCFLOW_API_URL
   if (!api) {
-    throw new Error("RAGFLOW_API_URL must point at the running RAGFlow API, for example http://127.0.0.1:<port>.")
+    throw new Error("DOCFLOW_API_URL must point at the running DocFlow API, for example http://127.0.0.1:<port>.")
   }
   const proxy = { "/api": api, "/mcp": api }
   const server = { host: "127.0.0.1", port, strictPort: true, proxy }

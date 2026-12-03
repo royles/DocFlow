@@ -1,1 +1,1 @@
-"""RAGFlow application package."""
+"""DocFlow application package."""
