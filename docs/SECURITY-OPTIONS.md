@@ -194,6 +194,7 @@ The answers that set the design:
 3. **Independent.** Each repository carries its own copy of `backend/security/`, identical apart from `config.py` (the app name, the environment prefix and the admin-only routes), with its own `security.db`. Neither app needs the other. Each surface can be used on its own: a user can have MCP access without the web app, and so on.
 4. **Roles by surface.** `ux`, `api` and `mcp` say where a user may connect, and `admin` allows the settings pages and user management.
 5. **Pass the user through MCP to the backend.** This matters most. The agent's user is carried from the MCP token into every tool call, and on a ChartFlow data source with do-as switched on, into the warehouse.
+6. **Separation of duty between users.** Knowledge bases and data sources have an owner and are private or public. Admins see and manage all of them; other users see their own and the public ones, and change only their own. Items from before this existed belong to the first admin and are public.
 
 ### What was built
 
@@ -214,7 +215,16 @@ flowchart LR
 - **MCP:** bearer tokens for the `mcp` audience. They come either from MCP sign-in (Protected Resource Metadata, dynamic client registration, the authorization code flow with PKCE S256, resource indicators, and rotating refresh tokens) or from a token made on the Access page, for harnesses that can only send a fixed header.
 - **Identity in every call:** a middleware turns the token or session into a `Principal`. The tools and the service layer read it, so the same user is recorded in the audit log, owns the chats and answers, and is used for do-as.
 - **Do-as (ChartFlow):** per data source. Impala gets `impala.doas.user` on each session, and Trino gets `X-Trino-User`, while the data source's account authenticates. The caller's token is never forwarded, as the MCP specification requires; only the verified user name is passed, and only to a warehouse that has been told to trust the account for delegation.
-- **DocFlow:** the same sign-in, roles, tokens and MCP OAuth. Its backend, Qdrant, has no per-user identity, so there is no do-as yet. Access control per knowledge base is the next step there.
+- **Ownership and sharing:** every knowledge base (DocFlow) and data source (ChartFlow) records its `owner` and a `visibility` of `private` or `public`. New ones are private to the user who made them.
+
+  | | Admin | Owner | Another user |
+  | --- | --- | --- | --- |
+  | Private item | See, use, change, delete, hand to another user | See, use, change, delete | Nothing: it is reported as not found |
+  | Public item | See, use, change, delete, hand to another user | See, use, change, delete | See and use (ask, search, query, chart) |
+
+  The rule is applied at three layers, so one mistake does not expose an item. The store puts it in the SQL of every catalog read and write (`security.visible_sql()` and `security.owned_sql()`), so a row the caller may not see is never returned or changed. The service and the REST API answer 404 for items the caller may not see and 403 for changes they may not make, and MCP tools return the same errors. The UI shows only what the API allows: settings and document or table changes appear only for items the user can change.
+- **The app's own credentials stay with admins.** Some sources sign in as the app rather than as anything the user typed: ChartFlow's `CDW_PASSWORD` and `CDW_JWT` fallbacks and Cloudera AI data connections, and DocFlow's Google Drive connection. Only data sources owned by an admin use them, and only admins can import from Google Drive, so a user cannot reach data through the app's identity. A public ChartFlow data source without do-as lets everyone query with its account; the form says so.
+- **DocFlow:** the same sign-in, roles, tokens, MCP OAuth and ownership. Qdrant has no per-user identity, so there is no do-as; access is decided per knowledge base by the rules above, before any vector search.
 
 ### Identity provider suggestions, for later
 

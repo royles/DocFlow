@@ -104,7 +104,7 @@ function Workspace({ user, auth, onSignOut }) {
         <p className="label">Knowledge bases</p>
         <nav className="kb-list" aria-label="Knowledge bases">
           {bases.map((item) => (
-            <a key={item.id} href={`#/kb/${item.id}`} aria-current={item.id === activeKb ? "page" : undefined}>
+            <a key={item.id} href={`#/kb/${item.id}`} aria-current={item.id === activeKb ? "page" : undefined} title={auth ? `${item.visibility === "public" ? "Public" : "Private"}, owned by ${item.owner}` : undefined}>
               <Icon name="book" size={15} />
               <span>{item.name}</span>
               {item.visibility === "public" ? (
