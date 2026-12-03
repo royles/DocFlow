@@ -13,7 +13,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 
 from backend import advanced, audit, service
-from backend.errors import BadRequest, NotFound
+from backend.errors import BadRequest, Forbidden, NotFound
 
 mcp = MCPServer(
     "DocFlow",
@@ -65,13 +65,13 @@ def transport_security() -> TransportSecuritySettings:
 def _guard(func):
     try:
         return func()
-    except (BadRequest, NotFound) as exc:
+    except (BadRequest, Forbidden, NotFound) as exc:
         raise ValueError(str(exc)) from exc
 
 
 @mcp.tool()
 def list_knowledge_bases() -> dict:
-    """List knowledge bases, including chunking, nearest-neighbour settings, and the embedding model."""
+    """List the knowledge bases you can use (your own and public ones), with chunking, nearest-neighbour settings, and the embedding model."""
     return {"knowledge_bases": service.list_knowledge_bases()}
 
 

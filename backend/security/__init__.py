@@ -19,6 +19,7 @@ import os
 import secrets
 from dataclasses import dataclass
 
+from backend.errors import BadRequest, Forbidden
 from backend.security import store
 from backend.security.config import APP, PREFIX
 
@@ -87,6 +88,86 @@ def can_see(owner: str | None) -> bool:
     if principal is None or not principal.username or principal.is_admin or not owner:
         return True
     return owner == principal.username
+
+
+# --- owned, shareable items (knowledge bases, data sources) ------------------------------------
+#
+# Each item has an `owner` and a `visibility`. Private items are seen by their owner and
+# admins; public items are seen and used by everyone, but changed only by the owner or an
+# admin. The SQL helpers put the same rule into every query, so the store itself never
+# returns or changes a row the caller may not see.
+
+PRIVATE, PUBLIC = "private", "public"
+VISIBILITIES = (PRIVATE, PUBLIC)
+
+
+def is_admin() -> bool:
+    """An admin, or a trusted caller: sign-in turned off, or background work with no user."""
+    principal = _current.get()
+    return principal is None or not principal.username or principal.is_admin
+
+
+def admin_name() -> str:
+    """The first admin's user name, which owns items made before ownership existed."""
+    return env("ADMIN_USER", "admin") or "admin"
+
+
+def new_owner() -> str:
+    return current_user() or admin_name()
+
+
+def check_visibility(value, default: str = "") -> str:
+    """`private` or `public`. Without a value: private for a signed-in user, public with sign-in off."""
+    text = str(value or "").strip().lower() or default or (PRIVATE if current_user() else PUBLIC)
+    if text not in VISIBILITIES:
+        raise BadRequest("visibility must be private or public.")
+    return text
+
+
+def owns(owner: str) -> bool:
+    """Whether the caller may change an item: its owner, or an admin."""
+    return is_admin() or bool(owner) and owner == current_user()
+
+
+def can_use(owner: str, visibility: str) -> bool:
+    """Whether the caller may see and use an item: public, theirs, or any for an admin."""
+    return visibility == PUBLIC or owns(owner)
+
+
+def visible_sql(alias: str = "") -> tuple[str, tuple]:
+    """A WHERE condition for rows the caller may see, with its parameters."""
+    if is_admin():
+        return "1 = 1", ()
+    prefix = f"{alias}." if alias else ""
+    return f"({prefix}owner = ? OR {prefix}visibility = '{PUBLIC}')", (current_user(),)
+
+
+def owned_sql(alias: str = "") -> tuple[str, tuple]:
+    """A WHERE condition for rows the caller may change, with its parameters."""
+    if is_admin():
+        return "1 = 1", ()
+    prefix = f"{alias}." if alias else ""
+    return f"{prefix}owner = ?", (current_user(),)
+
+
+def user_is_admin(username: str) -> bool:
+    """Whether a stored user is an active admin. With sign-in off everyone counts as one."""
+    if not enabled():
+        return True
+    user = store.get_user(username)
+    return bool(user) and not user["disabled"] and "admin" in user["roles"].split(",")
+
+
+def check_new_owner(username) -> str:
+    """Hand an item to another user. Only an admin may, and only to an existing user."""
+    name = str(username or "").strip()
+    if not is_admin():
+        raise Forbidden("Only an admin can change the owner.")
+    if not name:
+        raise BadRequest("Enter the new owner's user name.")
+    if enabled() and store.get_user(name) is None:
+        raise BadRequest(f"There is no user named {name!r}.")
+    return name
 
 
 def bootstrap() -> None:

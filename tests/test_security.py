@@ -45,6 +45,7 @@ class SecuredAppTests(unittest.TestCase):
         make_user("chris-royles", ["ux", "api", "mcp"])
         make_user("viewer", ["ux"])
         make_user("robot", ["api"])
+        make_user("dana", ["ux", "mcp"])
         with closing(cls.login("boss")) as admin:
             models = {
                 "openai": {"base_url": cls.fake.url + "/v1", "api_key": "sk-test"},
@@ -54,7 +55,7 @@ class SecuredAppTests(unittest.TestCase):
                 "judge": {"provider": "none", "model": ""},
             }
             assert admin.put("/api/models", json=models).status_code == 200
-            cls.kb = admin.post("/api/knowledge-bases", json={"name": "Handbook", "chunk_size": 100, "chunk_overlap": 0}).json()
+            cls.kb = admin.post("/api/knowledge-bases", json={"name": "Handbook", "chunk_size": 100, "chunk_overlap": 0, "visibility": "public"}).json()
             assert admin.post(f"/api/knowledge-bases/{cls.kb['id']}/sample").status_code < 300
 
     @classmethod
@@ -112,9 +113,7 @@ class SecuredAppTests(unittest.TestCase):
             self.assertEqual(http.post("/api/auth/login", json={"username": "robot", "password": PASSWORD}).status_code, 403)
         with closing(self.login("viewer")) as http:
             self.assertEqual(http.put("/api/models", json={}).status_code, 403)
-            self.assertEqual(http.post("/api/knowledge-bases", json={"name": "Mine"}).status_code, 403)
-            self.assertEqual(http.post(f"/api/knowledge-bases/{self.kb['id']}/documents/text", json={}).status_code, 403)
-            self.assertEqual(http.delete(f"/api/knowledge-bases/{self.kb['id']}").status_code, 403)
+            self.assertEqual(http.post(f"/api/knowledge-bases/{self.kb['id']}/documents/google-drive", json={}).status_code, 403)
             self.assertEqual(http.get("/api/audit").status_code, 403)
             self.assertEqual(http.get("/api/auth/users").status_code, 403)
             self.assertEqual(http.post("/api/auth/tokens", json={"audience": ["mcp"]}).status_code, 403)
@@ -138,6 +137,94 @@ class SecuredAppTests(unittest.TestCase):
             self.assertEqual(other.post(f"/api/knowledge-bases/{self.kb['id']}/ask", json=follow_up).status_code, 404)
         with closing(self.login("boss")) as admin:
             self.assertEqual(admin.get(f"/api/interactions/{answer['interaction_id']}").json()["username"], "chris-royles")
+
+    # --- ownership -------------------------------------------------------------------------
+
+    def make_kb(self, http, name, visibility=None):
+        body = {"name": name, "chunk_size": 100, "chunk_overlap": 0}
+        if visibility:
+            body["visibility"] = visibility
+        reply = http.post("/api/knowledge-bases", json=body)
+        self.assertEqual(reply.status_code, 201, reply.text)
+        return reply.json()
+
+    def test_users_see_only_their_own_and_public_knowledge_bases(self):
+        with closing(self.login("chris-royles")) as chris, closing(self.login("viewer")) as viewer, closing(self.login("boss")) as boss:
+            mine = self.make_kb(chris, "Chris notes")
+            self.assertEqual((mine["owner"], mine["visibility"], mine["can_edit"]), ("chris-royles", "private", True))
+            path = f"/api/knowledge-bases/{mine['id']}"
+            self.assertNotIn(mine["id"], [kb["id"] for kb in viewer.get("/api/knowledge-bases").json()["knowledge_bases"]])
+            for reply in (
+                viewer.get(path),
+                viewer.get(f"{path}/documents"),
+                viewer.post(f"{path}/ask", json={"question": "Anything?"}),
+                viewer.post(f"{path}/search", json={"question": "Anything?"}),
+                viewer.patch(path, json={"name": "Taken"}),
+                viewer.delete(path),
+                viewer.post(f"{path}/documents/text", json={"text": "Planted"}),
+            ):
+                self.assertEqual(reply.status_code, 404, reply.text)
+            listed = {kb["id"]: kb for kb in boss.get("/api/knowledge-bases").json()["knowledge_bases"]}
+            self.assertTrue(listed[mine["id"]]["can_edit"])
+            self.assertEqual(boss.patch(path, json={"description": "Checked by an admin"}).status_code, 200)
+
+    def test_public_knowledge_bases_are_used_by_all_and_changed_by_the_owner(self):
+        with closing(self.login("chris-royles")) as chris, closing(self.login("viewer")) as viewer, closing(self.login("boss")) as boss:
+            shared = self.make_kb(chris, "Chris shared")
+            path = f"/api/knowledge-bases/{shared['id']}"
+            self.assertEqual(chris.patch(path, json={"visibility": "public"}).json()["visibility"], "public")
+            seen = viewer.get(path).json()
+            self.assertFalse(seen["can_edit"])
+            self.assertEqual(viewer.post(f"{path}/ask", json={"question": "Anything?"}).status_code, 200)
+            for reply in (
+                viewer.patch(path, json={"name": "Taken"}),
+                viewer.delete(path),
+                viewer.post(f"{path}/documents/text", json={"text": "Planted"}),
+                viewer.post(f"{path}/sample"),
+            ):
+                self.assertEqual(reply.status_code, 403, reply.text)
+            self.assertEqual(chris.patch(path, json={"owner": "viewer"}).status_code, 403)
+            self.assertEqual(boss.patch(path, json={"owner": "nobody-here"}).status_code, 400)
+            self.assertEqual(boss.patch(path, json={"owner": "viewer"}).json()["owner"], "viewer")
+            self.assertTrue(viewer.get(path).json()["can_edit"])
+            self.assertFalse(chris.get(path).json()["can_edit"])
+
+    def test_mcp_sees_the_same_knowledge_bases_as_the_user(self):
+        with closing(self.login("chris-royles")) as chris:
+            private = self.make_kb(chris, "Chris private for MCP")
+        token = self.token("dana", ["mcp"])
+        listed = asyncio.run(self.call_mcp(token, "list_knowledge_bases", {}))
+        names = [kb["name"] for kb in json.loads(listed.content[0].text)["knowledge_bases"]]
+        self.assertIn("Handbook", names)
+        self.assertNotIn(private["name"], names)
+        asked = asyncio.run(self.call_mcp(token, "ask_knowledge_base", {"knowledge_base": private["id"], "question": "Anything?"}))
+        self.assertTrue(asked.is_error)
+
+    def test_the_store_applies_the_same_rules(self):
+        from backend import db
+        from backend.errors import Forbidden
+
+        with closing(self.login("chris-royles")) as chris:
+            private = self.make_kb(chris, "Chris store check")
+        token = security.set_current(security.Principal("viewer", frozenset({"ux"}), "ux", "session"))
+        try:
+            self.assertIsNone(db.get_kb(private["id"]))
+            self.assertNotIn(private["id"], [kb["id"] for kb in db.list_kbs()])
+            self.assertIsNotNone(db.get_kb(self.kb["id"]))
+            with self.assertRaises(Forbidden):
+                db.update_kb(self.kb["id"], {"name": "Renamed by someone else"})
+            with self.assertRaises(Forbidden):
+                db.delete_kb(self.kb["id"])
+            with self.assertRaises(Forbidden):
+                db.insert_document({"id": "x", "kb_id": self.kb["id"], "filename": "x.txt", "byte_size": 1, "chunk_count": 0, "created_at": "now"})
+        finally:
+            security.reset_current(token)
+
+    def test_google_drive_imports_are_for_admins_only(self):
+        with closing(self.login("chris-royles")) as chris:
+            mine = self.make_kb(chris, "Chris drive")
+            reply = chris.post(f"/api/knowledge-bases/{mine['id']}/documents/url", json={"url": "https://docs.google.com/document/d/abcdefghijklmnop/edit"})
+            self.assertIn("Only an admin can import from Google Drive", reply.text)
 
     # --- REST API ----------------------------------------------------------------------------
 

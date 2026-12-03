@@ -48,6 +48,18 @@ class MigrationTests(unittest.TestCase):
         self.assertIn("source_url", self.columns("documents"))
         self.assertTrue({"conversation_id", "followups"} <= self.columns("interactions"))
 
+    def test_existing_knowledge_bases_belong_to_the_admin_and_stay_public(self):
+        with sqlite3.connect(Path(self.tmp.name) / "docflow.db") as conn:
+            conn.execute(
+                "INSERT INTO knowledge_bases VALUES ('kb1', 'Old', '', 800, 120, 'cosine', 'hnsw', 'openai', 'm', 8, 'c', 'now')"
+            )
+        conn = sqlite3.connect(Path(self.tmp.name) / "docflow.db")
+        conn.row_factory = sqlite3.Row
+        db._init(conn)
+        row = conn.execute("SELECT owner, visibility FROM knowledge_bases WHERE id = 'kb1'").fetchone()
+        conn.close()
+        self.assertEqual((row["owner"], row["visibility"]), ("admin", "public"))
+
     def test_a_column_added_by_someone_else_first_is_not_an_error(self):
         with sqlite3.connect(Path(self.tmp.name) / "docflow.db") as conn:
             conn.execute("ALTER TABLE documents ADD COLUMN source_url TEXT NOT NULL DEFAULT ''")

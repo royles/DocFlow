@@ -11,6 +11,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+from backend import security
+from backend.errors import Forbidden
 from backend.settings import data_dir
 
 _KB_COLUMNS = (
@@ -19,6 +21,8 @@ _KB_COLUMNS = (
     "chunk_size",
     "chunk_overlap",
     "nn_algorithm",
+    "owner",
+    "visibility",
 )
 
 # Chat and region moved to the global model settings.
@@ -154,6 +158,13 @@ def _init(conn: sqlite3.Connection) -> None:
     # Who asked: the signed-in user, or '' from before sign-in or with it turned off.
     _add_column(conn, "interactions", "username TEXT NOT NULL DEFAULT ''")
     _add_column(conn, "conversations", "username TEXT NOT NULL DEFAULT ''")
+    # Knowledge bases from before ownership belong to the first admin and stay shared.
+    _add_column(conn, "knowledge_bases", "owner TEXT NOT NULL DEFAULT ''")
+    _add_column(conn, "knowledge_bases", "visibility TEXT NOT NULL DEFAULT 'private'")
+    conn.execute(
+        "UPDATE knowledge_bases SET owner = ?, visibility = 'public' WHERE owner = ''", (security.admin_name(),)
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS knowledge_bases_owner ON knowledge_bases(owner)")
     conn.execute("CREATE INDEX IF NOT EXISTS interactions_conversation ON interactions(conversation_id)")
     existing = {row["name"] for row in conn.execute("PRAGMA table_info(knowledge_bases)")}
     for column in _LEGACY_COLUMNS:
@@ -185,43 +196,50 @@ def insert_kb(row: dict[str, Any]) -> None:
 
 
 def list_kbs() -> list[dict[str, Any]]:
+    """The knowledge bases the caller may see."""
+    visible, params = security.visible_sql("kb")
     with connection() as conn:
         rows = conn.execute(
-            """
+            f"""
             SELECT kb.*,
                    (SELECT COUNT(*) FROM documents d WHERE d.kb_id = kb.id) AS document_count
             FROM knowledge_bases kb
+            WHERE {visible}
             ORDER BY created_at DESC
-            """
+            """,
+            params,
         ).fetchall()
     return [_with_count(row) for row in rows]
 
 
 def get_kb(kb_id: str) -> dict[str, Any] | None:
+    """A knowledge base, or None when it does not exist or the caller may not see it."""
+    visible, params = security.visible_sql("kb")
     with connection() as conn:
         row = conn.execute(
-            """
+            f"""
             SELECT kb.*,
                    (SELECT COUNT(*) FROM documents d WHERE d.kb_id = kb.id) AS document_count
             FROM knowledge_bases kb
-            WHERE kb.id = ?
+            WHERE kb.id = ? AND {visible}
             """,
-            (kb_id,),
+            (kb_id, *params),
         ).fetchone()
     return _with_count(row) if row else None
 
 
 def find_by_name(name: str) -> list[dict[str, Any]]:
+    visible, params = security.visible_sql("kb")
     with connection() as conn:
         rows = conn.execute(
-            """
+            f"""
             SELECT kb.*,
                    (SELECT COUNT(*) FROM documents d WHERE d.kb_id = kb.id) AS document_count
             FROM knowledge_bases kb
-            WHERE kb.name = ?
+            WHERE kb.name = ? AND {visible}
             ORDER BY created_at
             """,
-            (name,),
+            (name, *params),
         ).fetchall()
     return [_with_count(row) for row in rows]
 
@@ -231,47 +249,64 @@ def update_kb(kb_id: str, fields: dict[str, Any]) -> None:
     if not allowed:
         return
     assignments = ", ".join(f"{key} = ?" for key in allowed)
+    owned, params = security.owned_sql()
     with connection() as conn:
-        conn.execute(
-            f"UPDATE knowledge_bases SET {assignments} WHERE id = ?",
-            (*allowed.values(), kb_id),
+        cursor = conn.execute(
+            f"UPDATE knowledge_bases SET {assignments} WHERE id = ? AND {owned}",
+            (*allowed.values(), kb_id, *params),
         )
+    if cursor.rowcount == 0:
+        raise Forbidden("Only the owner or an admin can change this knowledge base.")
 
 
 def delete_kb(kb_id: str) -> None:
+    owned, params = security.owned_sql()
     with connection() as conn:
-        conn.execute("DELETE FROM knowledge_bases WHERE id = ?", (kb_id,))
+        cursor = conn.execute(f"DELETE FROM knowledge_bases WHERE id = ? AND {owned}", (kb_id, *params))
+    if cursor.rowcount == 0:
+        raise Forbidden("Only the owner or an admin can delete this knowledge base.")
+
+
+def _owned_kb(kb_id: str) -> tuple[str, tuple]:
+    """A condition that holds when the caller may change knowledge base `kb_id`."""
+    owned, params = security.owned_sql()
+    return f"EXISTS (SELECT 1 FROM knowledge_bases WHERE id = ? AND {owned})", (kb_id, *params)
 
 
 def insert_document(row: dict[str, Any]) -> None:
     columns = ", ".join(row)
     placeholders = ", ".join("?" for _ in row)
+    owned, params = _owned_kb(row["kb_id"])
     with connection() as conn:
-        conn.execute(
-            f"INSERT INTO documents ({columns}) VALUES ({placeholders})",
-            tuple(row.values()),
+        cursor = conn.execute(
+            f"INSERT INTO documents ({columns}) SELECT {placeholders} WHERE {owned}",
+            (*row.values(), *params),
         )
+    if cursor.rowcount == 0:
+        raise Forbidden("Only the owner or an admin can add documents to this knowledge base.")
 
 
 def list_documents(kb_id: str) -> list[dict[str, Any]]:
+    visible, params = security.visible_sql("kb")
     with connection() as conn:
         rows = conn.execute(
-            """
-            SELECT id, kb_id, filename, byte_size, chunk_count, created_at, source_url
-            FROM documents
-            WHERE kb_id = ?
-            ORDER BY created_at DESC
+            f"""
+            SELECT d.id, d.kb_id, d.filename, d.byte_size, d.chunk_count, d.created_at, d.source_url
+            FROM documents d JOIN knowledge_bases kb ON kb.id = d.kb_id
+            WHERE d.kb_id = ? AND {visible}
+            ORDER BY d.created_at DESC
             """,
-            (kb_id,),
+            (kb_id, *params),
         ).fetchall()
     return [dict(row) for row in rows]
 
 
 def delete_document(kb_id: str, doc_id: str) -> bool:
+    owned, params = _owned_kb(kb_id)
     with connection() as conn:
         cursor = conn.execute(
-            "DELETE FROM documents WHERE kb_id = ? AND id = ?",
-            (kb_id, doc_id),
+            f"DELETE FROM documents WHERE kb_id = ? AND id = ? AND {owned}",
+            (kb_id, doc_id, *params),
         )
     return cursor.rowcount > 0
 

@@ -7,10 +7,10 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from backend import audit, bedrock, chats, db, followups, google_drive, indexing, judge, model_settings, models, progress, vectors, web_import
+from backend import audit, bedrock, chats, db, followups, google_drive, indexing, judge, model_settings, models, progress, security, vectors, web_import
 from backend.chunking import chunk_located
 from backend.embeddings import embed
-from backend.errors import BadRequest, NotFound
+from backend.errors import BadRequest, Forbidden, NotFound
 from backend.extract import extract
 from backend.settings import max_chunks, max_upload_bytes, sample_path
 
@@ -22,11 +22,12 @@ _ALGORITHMS = {"hnsw", "exact"}
 
 
 def list_knowledge_bases() -> list[dict]:
-    return db.list_kbs()
+    """The caller's own knowledge bases and the public ones; every one for an admin."""
+    return [_with_access(row) for row in db.list_kbs()]
 
 
 def get_knowledge_base(kb_id: str) -> dict:
-    return _require(kb_id)
+    return _with_access(_require(kb_id))
 
 
 def create_knowledge_base(payload: dict) -> dict:
@@ -37,6 +38,7 @@ def create_knowledge_base(payload: dict) -> dict:
     if len(description) > 500:
         raise BadRequest("Description must be 500 characters or fewer.")
     chunk_size, chunk_overlap = check_chunking(payload.get("chunk_size", 800), payload.get("chunk_overlap", 120))
+    visibility = security.check_visibility(payload.get("visibility"))
     distance = str(payload.get("distance") or "cosine")
     algorithm = str(payload.get("nn_algorithm") or "hnsw")
     _check_index(distance, algorithm)
@@ -60,17 +62,23 @@ def create_knowledge_base(payload: dict) -> dict:
                 "embed_dim": dim,
                 "collection": collection,
                 "created_at": _now(),
+                "owner": security.new_owner(),
+                "visibility": visibility,
             }
         )
     except Exception:
         vectors.drop_collection(collection)
         raise
-    return _require(kb_id)
+    return get_knowledge_base(kb_id)
 
 
 def update_knowledge_base(kb_id: str, payload: dict) -> dict:
-    current = _require(kb_id)
+    current = _editable(kb_id)
     fields: dict = {}
+    if "visibility" in payload:
+        fields["visibility"] = security.check_visibility(payload.get("visibility"), current["visibility"])
+    if "owner" in payload and payload.get("owner") != current["owner"]:
+        fields["owner"] = security.check_new_owner(payload.get("owner"))
     if "name" in payload:
         fields["name"] = _name(payload.get("name", ""))
     if "description" in payload:
@@ -87,11 +95,11 @@ def update_knowledge_base(kb_id: str, payload: dict) -> dict:
         _check_index(current["distance"], algorithm)
         fields["nn_algorithm"] = algorithm
     db.update_kb(kb_id, fields)
-    return _require(kb_id)
+    return get_knowledge_base(kb_id)
 
 
 def delete_knowledge_base(kb_id: str) -> None:
-    current = _require(kb_id)
+    current = _editable(kb_id)
     db.delete_kb(kb_id)
     try:
         vectors.drop_collection(current["collection"])
@@ -128,7 +136,7 @@ def add_document(kb_id: str, filename: str, data: bytes, progress_id: str = "", 
 
 
 def _index(kb_id: str, filename: str, data: bytes, progress_id: str, source_url: str = "") -> dict:
-    current = _require(kb_id)
+    current = _editable(kb_id)
     safe_name = Path(filename or "document.txt").name
     if not safe_name or safe_name in {".", ".."}:
         raise BadRequest("The upload needs a file name.")
@@ -210,7 +218,8 @@ def _index(kb_id: str, filename: str, data: bytes, progress_id: str, source_url:
 
 def add_drive_file(kb_id: str, file_id: str, progress_id: str = "") -> dict:
     """Download one Google Drive file and index it like an upload."""
-    _require(kb_id)
+    _editable(kb_id)
+    _require_drive_access()
     progress.start(progress_id, "")
     try:
         filename, data = google_drive.fetch(file_id)
@@ -222,13 +231,14 @@ def add_drive_file(kb_id: str, file_id: str, progress_id: str = "") -> dict:
 
 def add_url(kb_id: str, url: str, progress_id: str = "") -> dict:
     """Download a web page or file and index it. Google Docs links use the Drive connection."""
-    _require(kb_id)
+    _editable(kb_id)
     progress.start(progress_id, str(url).strip())
     progress.update(progress_id, phase="downloading")
     try:
         address = web_import.normalise(url)
         file_id = google_drive.id_from_url(address)
         if file_id:
+            _require_drive_access()
             filename, data = google_drive.fetch(file_id)
         else:
             fetched = web_import.fetch(address)
@@ -241,7 +251,7 @@ def add_url(kb_id: str, url: str, progress_id: str = "") -> dict:
 
 def add_text(kb_id: str, title: str, text: str, progress_id: str = "") -> dict:
     """Index text the user pasted in."""
-    _require(kb_id)
+    _editable(kb_id)
     text = str(text or "").strip()
     if not text:
         raise BadRequest("Paste some text first.")
@@ -250,6 +260,7 @@ def add_text(kb_id: str, title: str, text: str, progress_id: str = "") -> dict:
 
 
 def add_sample(kb_id: str) -> dict:
+    _editable(kb_id)
     path = sample_path()
     if not path.is_file():
         raise BadRequest("The sample handbook is not in this project.")
@@ -257,7 +268,7 @@ def add_sample(kb_id: str) -> dict:
 
 
 def delete_document(kb_id: str, document_id: str) -> None:
-    current = _require(kb_id)
+    current = _editable(kb_id)
     vectors.delete_document(current["collection"], document_id)
     if not db.delete_document(kb_id, document_id):
         raise NotFound("Document not found.")
@@ -416,10 +427,29 @@ def _passages(citations: list[dict]) -> str:
 
 
 def _require(kb_id: str) -> dict:
+    """A knowledge base the caller may see. Others are reported as missing, so their names stay private."""
     row = db.get_kb(kb_id)
     if row is None:
         raise NotFound("Knowledge base not found.")
     return row
+
+
+def _editable(kb_id: str) -> dict:
+    """A knowledge base the caller may change: their own, or any for an admin."""
+    row = _require(kb_id)
+    if not security.owns(row["owner"]):
+        raise Forbidden("Only the owner or an admin can change this knowledge base.")
+    return row
+
+
+def _with_access(row: dict) -> dict:
+    return {**row, "can_edit": security.owns(row["owner"])}
+
+
+def _require_drive_access() -> None:
+    """The Google Drive connection is the app's, so only admins may import through it."""
+    if not security.is_admin():
+        raise Forbidden("Only an admin can import from Google Drive, because it uses the app's Google connection.")
 
 
 def _brief(row: dict) -> dict:
