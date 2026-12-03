@@ -30,7 +30,7 @@ Globally, on the Models page (`#/models`):
 
 Each role has a **Test** button, and **Test all** runs every role. A test sends one small real request using what is on the page, saved or not, and reports success, latency, or the provider's error. The LLM and re-rank model apply to the next question. With a re-rank model, retrieval fetches a larger pool (at least 20 passages) and keeps the best `top_k`.
 
-Set a base URL to use Azure OpenAI, vLLM, Ollama, or any other compatible server. The OpenAI credentials card holds a default base URL and the API key. Each of the LLM, embedding, re-rank, and judge cards can set its own base URL, so the models can live on different servers. A blank role URL uses the default, then `OPENAI_BASE_URL`, then `https://api.openai.com/v1`. The API key is shared by all of them. A server that needs no key works with only a base URL.
+Set a base URL to use Azure OpenAI, vLLM, Ollama, or any other compatible server. The OpenAI credentials card holds a default base URL and the API key. Each of the LLM, embedding, re-rank, and judge cards can set its own base URL, so the models can live on different servers. A blank role URL uses the default, then `OPENAI_BASE_URL`, then `https://api.openai.com/v1`. The API key is shared by all of them. A server that needs no key works with only a base URL. Embedding models that treat questions and documents differently, such as NVIDIA NIM `llama-3.2-nv-embedqa`, need an `input_type`. DocFlow sends `passage` when it stores text and `query` when it searches, either up front for names that look like these models or after the server asks for it.
 
 ### Credentials
 

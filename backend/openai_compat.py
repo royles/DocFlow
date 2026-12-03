@@ -19,19 +19,47 @@ def _client(creds: dict) -> OpenAI:
     return OpenAI(api_key=creds["api_key"], base_url=creds["base_url"], timeout=60, max_retries=4)
 
 
+# Asymmetric embedding models (NVIDIA NIM, such as llama-3.2-nv-embedqa) refuse a request without
+# `input_type`: "passage" for stored text and "query" for a question. Other servers ignore it or
+# reject it, so it is sent up front only for names that look like these models, and otherwise after
+# an endpoint says it is required. What an endpoint said is remembered for the process.
+_ASYMMETRIC_HINTS = ("embedqa", "nv-embed", "nvembed", "e5-")
+_needs_input_type: set[tuple[str, str]] = set()
+
+
+def _input_type_required(exc: OpenAIError) -> bool:
+    if getattr(exc, "status_code", None) != 400:
+        return False
+    response = getattr(exc, "response", None)
+    try:
+        raw = response.text if response is not None else ""
+    except Exception:
+        raw = ""
+    text = f"{exc} {raw}".lower()
+    return "input_type" in text and "required" in text
+
+
 def embed_texts(creds: dict, model: str, texts: list[str], dim: int, purpose: str) -> list[list[float]]:
     client = _client(creds)
+    key = (creds["base_url"] or DEFAULT_BASE_URL, model)
     # Only the text-embedding-3 models accept a dimensions argument.
     extra = {"dimensions": dim} if model.startswith("text-embedding-3") else {}
+    input_type = "query" if purpose == "query" else "passage"
+    send_type = key in _needs_input_type or any(hint in model.lower() for hint in _ASYMMETRIC_HINTS)
     vectors: list[list[float]] = []
     for start in range(0, len(texts), 64):
         batch = texts[start : start + 64]
-        try:
-            response = client.embeddings.create(
-                model=model, input=batch, encoding_format="float", **extra
-            )
-        except OpenAIError as exc:
-            raise BadRequest(f"The OpenAI endpoint rejected the embedding request: {exc}") from exc
+        while True:
+            body = {"extra_body": {"input_type": input_type}} if send_type else {}
+            try:
+                response = client.embeddings.create(model=model, input=batch, encoding_format="float", **extra, **body)
+                break
+            except OpenAIError as exc:
+                if not send_type and _input_type_required(exc):
+                    send_type = True
+                    _needs_input_type.add(key)
+                    continue
+                raise BadRequest(f"The OpenAI endpoint rejected the embedding request: {exc}") from exc
         for item in sorted(response.data, key=lambda row: row.index):
             vector = [float(value) for value in item.embedding]
             if len(vector) != dim:
