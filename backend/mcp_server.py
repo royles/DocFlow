@@ -10,6 +10,7 @@ The endpoint is mounted at /mcp on the FastAPI application (Streamable HTTP).
 import os
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 
 from backend import advanced, audit, flow_service, service
@@ -63,10 +64,11 @@ def transport_security() -> TransportSecuritySettings:
 
 
 def _guard(func):
+    # Only ToolError text reaches the client; any other exception is reported as a bare "Error executing tool".
     try:
         return func()
     except (BadRequest, Forbidden, NotFound) as exc:
-        raise ValueError(str(exc)) from exc
+        raise ToolError(str(exc)) from exc
 
 
 @mcp.tool()
