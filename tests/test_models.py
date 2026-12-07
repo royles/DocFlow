@@ -178,6 +178,29 @@ class ModelApiTests(unittest.TestCase):
         self.assertGreater(len(rerank_call["documents"]), 3)
         self.assertIn("Dublin", fake_openai.calls[2]["body"]["messages"][0]["content"])
 
+    def test_a_failing_rerank_model_falls_back_to_vector_order(self):
+        body = self.openai_settings()
+        body["rerank"]["base_url"] = "http://127.0.0.1:1/v1"
+        self.save(body)
+        kb = self.http.post("/api/knowledge-bases", json={"name": "Handbook", "chunk_size": 100, "chunk_overlap": 0}).json()
+        self.http.post(f"/api/knowledge-bases/{kb['id']}/sample")
+        question = {"question": "What is the Dublin warehouse code?", "top_k": 3}
+        answer = self.http.post(f"/api/knowledge-bases/{kb['id']}/ask", json=question)
+        self.assertEqual(answer.status_code, 200, answer.text)
+        answer = answer.json()
+        self.assertEqual(answer["mode"], "llm")
+        self.assertEqual(answer["rerank"]["fallback"], "vector_order")
+        self.assertIn("rerank", answer["rerank"]["error"])
+        self.assertNotIn(SECRET, json.dumps(answer))
+        self.assertEqual(len(answer["citations"]), 3)
+        self.assertFalse(any("rerank_score" in item for item in answer["citations"]))
+        scores = [item["score"] for item in answer["citations"]]
+        self.assertEqual(scores, sorted(scores, reverse=True))
+        found = self.http.post(f"/api/knowledge-bases/{kb['id']}/search", json=question)
+        self.assertEqual(found.status_code, 200, found.text)
+        self.assertEqual(found.json()["rerank"]["fallback"], "vector_order")
+        self.assertEqual(len(found.json()["citations"]), 3)
+
     def test_knowledge_base_keeps_the_embedding_it_was_created_with(self):
         kb = self.http.post("/api/knowledge-bases", json={"name": "Local"}).json()
         self.save(self.openai_settings())

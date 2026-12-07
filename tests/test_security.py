@@ -211,6 +211,7 @@ class SecuredAppTests(unittest.TestCase):
         self.assertNotIn(private["name"], names)
         asked = asyncio.run(self.call_mcp(token, "ask_knowledge_base", {"knowledge_base": private["id"], "question": "Anything?"}))
         self.assertTrue(asked.is_error)
+        self.assertIn("No knowledge base named", asked.content[0].text)
 
     def test_the_store_applies_the_same_rules(self):
         from backend import db
