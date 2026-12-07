@@ -28,6 +28,7 @@ function errorMessage(body, fallback) {
 }
 
 export const api = {
+  peers: () => request("/api/peers"),
   catalog: () => request("/api/catalog"),
   agent: () => request("/api/agent"),
   chunkSample: (useLlm) =>
