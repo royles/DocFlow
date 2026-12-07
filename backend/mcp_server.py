@@ -12,7 +12,7 @@ import os
 from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 
-from backend import advanced, audit, service
+from backend import advanced, audit, flow_service, service
 from backend.errors import BadRequest, Forbidden, NotFound
 
 mcp = MCPServer(
@@ -108,3 +108,12 @@ def rate_answer(interaction_id: str, rating: str, reason: str = "", comment: str
     """
     result = _guard(lambda: audit.rate(interaction_id, rating, reason, comment))
     return {"interaction_id": interaction_id, "rating": result["rating"]}
+
+
+@mcp.tool()
+def list_peers() -> dict:
+    """Other Flow services in this workspace (such as DocFlow, ChartFlow and AgentFlow), what each offers and its MCP URL.
+
+    Empty unless a registry such as IntelligentFlow has shared them. Use it to point a user at the right service.
+    """
+    return flow_service.peers()
