@@ -2,7 +2,7 @@
 
 import logging
 
-from backend import bedrock, model_settings, openai_compat
+from backend import bedrock, model_settings, openai_compat, stopping
 from backend.errors import BadRequest
 
 log = logging.getLogger("docflow")
@@ -14,7 +14,11 @@ def resolve(cfg: dict, role: str) -> str:
 
 
 def generate(cfg: dict, prompt: str, role: str = "llm") -> str:
-    """Run a prompt on the LLM, or on the judge model when role is "judge"."""
+    """Run a prompt on the LLM, or on the judge model when role is "judge". Gives up at once if the question is stopped."""
+    return stopping.run(_generate, cfg, prompt, role)
+
+
+def _generate(cfg: dict, prompt: str, role: str = "llm") -> str:
     role = resolve(cfg, role)
     section = cfg[role]
     if section["provider"] == "bedrock":

@@ -24,6 +24,7 @@ export default function Chat({ id, canEdit }) {
   const [selected, setSelected] = useState(null)
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
+  const active = useRef(null)
   const [loading, setLoading] = useState(true)
   const [history, setHistory] = useState(false)
   const [starters, setStarters] = useState({ status: "idle", questions: [], reason: "" })
@@ -94,12 +95,22 @@ export default function Chat({ id, canEdit }) {
     return () => window.removeEventListener("keydown", onKey)
   }, [])
 
+  function stop() {
+    const current = active.current
+    if (!current) return
+    api.stopQuestion(current.requestId).catch(() => {})
+    current.controller.abort()
+  }
+
   async function ask(question) {
     const turn = { id: ++nextTurn, question, status: "pending" }
     setTurns((current) => [...current, turn])
     setBusy(true)
+    const requestId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`
+    const controller = new AbortController()
+    active.current = { requestId, controller, turnId: turn.id }
     try {
-      const result = await api.ask(id, { question, top_k: TOP_K, conversation_id: chatId || undefined })
+      const result = await api.ask(id, { question, top_k: TOP_K, request_id: requestId, conversation_id: chatId || undefined }, controller.signal)
       update(turn.id, { status: "done", result })
       if (result.conversation_id) {
         setChatId(result.conversation_id)
@@ -107,8 +118,10 @@ export default function Chat({ id, canEdit }) {
         refreshChats()
       }
     } catch (err) {
-      update(turn.id, { status: "error", error: err.message })
+      if (controller.signal.aborted) update(turn.id, { status: "stopped" })
+      else update(turn.id, { status: "error", error: err.message })
     } finally {
+      if (active.current?.controller === controller) active.current = null
       setBusy(false)
     }
   }
@@ -227,7 +240,7 @@ export default function Chat({ id, canEdit }) {
           </div>
         </div>
 
-        <Composer onSend={ask} busy={busy} />
+        <Composer onSend={ask} onStop={stop} busy={busy} />
       </div>
 
       {open ? (
@@ -293,7 +306,7 @@ function Starters({ starters, onAsk }) {
   )
 }
 
-function Composer({ onSend, busy }) {
+function Composer({ onSend, onStop, busy }) {
   const [value, setValue] = useState("")
   const box = useRef(null)
 
@@ -340,9 +353,15 @@ function Composer({ onSend, busy }) {
           onKeyDown={onKeyDown}
           autoFocus
         />
-        <button type="button" className="send" onClick={submit} disabled={!value.trim() || busy} aria-label="Send">
-          <Icon name="send" />
-        </button>
+        {busy && onStop ? (
+          <button type="button" className="send stop" onClick={onStop} aria-label="Stop" title="Stop this answer">
+            <Icon name="stop" />
+          </button>
+        ) : (
+          <button type="button" className="send" onClick={submit} disabled={!value.trim() || busy} aria-label="Send">
+            <Icon name="send" />
+          </button>
+        )}
       </div>
       <p className="keys">
         <kbd>Enter</kbd> to send · <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line
@@ -415,6 +434,7 @@ function Turn({ turn, kbId, canEdit, selected, onSelect, onFollowup }) {
         </div>
       ) : null}
       {turn.status === "error" ? <p className="banner">{turn.error}</p> : null}
+      {turn.status === "stopped" ? <p className="stopped-note">Stopped. Nothing from this question was saved.</p> : null}
       {result ? (
         <div className="reply">
           {result.mode === "llm" ? (

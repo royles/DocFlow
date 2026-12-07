@@ -92,8 +92,9 @@ export const api = {
   loadSample: (id) => request(`/api/knowledge-bases/${id}/sample`, { method: "POST" }),
   deleteDocument: (id, documentId) =>
     request(`/api/knowledge-bases/${id}/documents/${documentId}`, { method: "DELETE" }),
-  ask: (id, payload) =>
-    request(`/api/knowledge-bases/${id}/ask`, { method: "POST", body: JSON.stringify({ source: "ui", ...payload }) }),
+  ask: (id, payload, signal) =>
+    request(`/api/knowledge-bases/${id}/ask`, { method: "POST", body: JSON.stringify({ source: "ui", ...payload }), signal }),
+  stopQuestion: (requestId) => request(`/api/questions/${encodeURIComponent(requestId)}/stop`, { method: "POST", body: "{}" }),
   listConversations: (kbId) => request(`/api/knowledge-bases/${kbId}/conversations`),
   getConversation: (id) => request(`/api/conversations/${id}`),
   deleteConversation: (id) => request(`/api/conversations/${id}`, { method: "DELETE" }),

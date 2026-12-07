@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from backend import audit, bedrock, chats, db, followups, google_drive, indexing, judge, model_settings, models, progress, security, vectors, web_import
-from backend import starters
+from backend import starters, stopping
 from backend import summary as summaries
 from backend.chunking import chunk_located
 from backend.embeddings import embed
@@ -321,6 +321,7 @@ def ask(name_or_id: str, question: str, top_k: int = 5, source: str = "api", con
     hits, rerank_error = _retrieve(current, question, top_k, cfg)
     if not hits:
         return {"knowledge_base": brief, "answer": "No matching passages were found.", "mode": "empty", "citations": [], "elapsed_ms": _elapsed(started)}
+    stopping.check()
     llm, rerank = cfg["llm"], cfg["rerank"]
     if llm["provider"] != "none":
         answer = models.generate(cfg, _prompt(question, hits))
@@ -328,6 +329,7 @@ def ask(name_or_id: str, question: str, top_k: int = 5, source: str = "api", con
     else:
         answer = _passages(hits)
         mode = "retrieval"
+    stopping.check()
     result = {
         "knowledge_base": brief,
         "answer": answer,

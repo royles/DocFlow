@@ -15,7 +15,7 @@ from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 
-from backend import accesslog, advanced, audit, chats, chunk_preview, flow_service, google_drive, judge, model_settings, model_test, progress, security, service
+from backend import accesslog, advanced, audit, chats, chunk_preview, flow_service, google_drive, judge, model_settings, model_test, progress, security, service, stopping
 from backend.catalog import public_catalog
 from backend.errors import BadRequest, Forbidden, NotFound
 from backend.mcp_server import mcp, transport_security
@@ -368,9 +368,17 @@ def search(kb_id: str, payload: dict) -> dict:
 def ask(kb_id: str, payload: dict) -> dict:
     source = "ui" if payload.get("source") == "ui" else "api"
     conversation_id = str(payload.get("conversation_id") or "")
-    return _call(
-        lambda: service.ask(kb_id, str(payload.get("question") or ""), payload.get("top_k", 5), source, conversation_id)
-    )
+    def answer():
+        with stopping.watch(str(payload.get("request_id") or "")):
+            return service.ask(kb_id, str(payload.get("question") or ""), payload.get("top_k", 5), source, conversation_id)
+
+    return _call(answer)
+
+
+@app.post("/api/questions/{request_id}/stop")
+def stop_question(request_id: str) -> dict:
+    """Stop a question asked with this `request_id`. Nothing of it is saved to the chat."""
+    return stopping.stop(request_id)
 
 
 @app.get("/api/knowledge-bases/{kb_id}/conversations")

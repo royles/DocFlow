@@ -784,3 +784,6 @@ button.secondary.on { background: var(--accent-soft); border-color: var(--accent
 .peer-status.up { background: var(--ok-soft); color: var(--ok); }
 .peer-status.down { background: var(--danger-soft); color: var(--danger); }
 .peer-status.degraded { background: var(--warn-soft); color: var(--warn); }
+
+.send.stop { background: var(--danger, #c0392b); border-color: transparent; color: #fff; }
+.stopped-note { margin: 0.25rem 0; color: var(--muted); font-size: 0.88rem; }
