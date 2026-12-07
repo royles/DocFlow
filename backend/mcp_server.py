@@ -116,6 +116,6 @@ def rate_answer(interaction_id: str, rating: str, reason: str = "", comment: str
 def list_peers() -> dict:
     """Other Flow services in this workspace (such as DocFlow, ChartFlow and AgentFlow), what each offers and its MCP URL.
 
-    Empty unless a registry such as IntelligentFlow has shared them. Use it to point a user at the right service.
+    Empty unless a registry such as WeaveFlow has shared them. Use it to point a user at the right service.
     """
     return flow_service.peers()
