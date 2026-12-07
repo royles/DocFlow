@@ -179,7 +179,7 @@ Use the application URL instead of loopback for a client outside the runtime. Ev
 
 ## Working with other Flow services
 
-DocFlow stands alone; nothing here needs another app. To let a registry such as [IntelligentFlow](https://github.com/royles/IntelligentFlow) find it and connect it to DocFlow, ChartFlow and AgentFlow:
+DocFlow stands alone; nothing here needs another app. To let a registry such as [WeaveFlow](https://github.com/royles/weaveflow) find it and connect it to DocFlow, ChartFlow and AgentFlow:
 
 - `GET /.well-known/flow-service.json` (public, no secrets) describes what DocFlow offers over MCP, what it needs and the routes that configure it.
 - With `DOCFLOW_HUB_URL`, `DOCFLOW_HUB_KEY` (the hub's announce key) and `DOCFLOW_PUBLIC_URL` set, DocFlow announces itself to the hub at startup. Leave them blank to add it in the hub by hand.
