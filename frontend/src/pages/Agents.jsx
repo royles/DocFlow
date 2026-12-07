@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { api } from "../api"
+import Peers from "../Peers"
 
 export default function Agents() {
   const [agent, setAgent] = useState(null)
@@ -48,6 +49,7 @@ export default function Agents() {
           </p>
         </section>
       ) : null}
+      <Peers />
     </main>
   )
 }
