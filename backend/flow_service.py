@@ -31,6 +31,7 @@ _TOKENS = {"create": "POST /api/auth/tokens", "list": "GET /api/auth/tokens", "r
 
 
 def manifest() -> dict:
+    """`ui` gives paths on this app's own URL where people can see each thing, so a hub can link straight to it."""
     return {
         "spec": SPEC,
         "name": "DocFlow",
@@ -52,6 +53,10 @@ def manifest() -> dict:
             {"kind": "knowledge_base", "label": "Knowledge bases", "list": "GET /api/knowledge-bases", "key": "knowledge_bases"},
         ],
         "constraints": {},
+        "ui": {
+            "home": "/", "models": "/#/models", "peers": "/#/agents", "mcp": "/#/agents", "access": "/#/access",
+            "resources": {"knowledge_base": "/#/kb/{id}"},
+        },
         "auth": security.enabled(),
     }
 
