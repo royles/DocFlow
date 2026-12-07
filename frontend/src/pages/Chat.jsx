@@ -494,7 +494,8 @@ function Provenance({ result }) {
   const parts = []
   if (result.mode === "llm") parts.push(result.llm.model)
   if (result.mode === "retrieval") parts.push("Retrieval only")
-  if (result.rerank) parts.push(`re-ranked by ${result.rerank.model}`)
+  if (result.rerank?.error) parts.push(`re-rank by ${result.rerank.model} failed, vector order kept`)
+  else if (result.rerank) parts.push(`re-ranked by ${result.rerank.model}`)
   if (result.citations.length) parts.push(`${result.citations.length} ${result.citations.length === 1 ? "passage" : "passages"}`)
   if (Number.isFinite(result.elapsed_ms)) parts.push(`${(result.elapsed_ms / 1000).toFixed(1)}s`)
   if (!parts.length) return null

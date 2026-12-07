@@ -293,8 +293,12 @@ def delete_document(kb_id: str, document_id: str) -> None:
 def search(name_or_id: str, question: str, top_k: int = 5) -> dict:
     """Return the passages closest to the question, with no generated answer."""
     current = resolve(name_or_id)
-    hits = _retrieve(current, question, top_k, model_settings.load())
-    return {"knowledge_base": _brief(current), "citations": hits}
+    cfg = model_settings.load()
+    hits, rerank_error = _retrieve(current, question, top_k, cfg)
+    result = {"knowledge_base": _brief(current), "citations": hits}
+    if rerank_error:
+        result["rerank"] = _rerank_info(cfg, rerank_error)
+    return result
 
 
 def ask(name_or_id: str, question: str, top_k: int = 5, source: str = "api", conversation_id: str = "") -> dict:
@@ -314,7 +318,7 @@ def ask(name_or_id: str, question: str, top_k: int = 5, source: str = "api", con
     brief = _brief(current)
     if current["document_count"] == 0:
         return {"knowledge_base": brief, "answer": "This knowledge base has no documents yet.", "mode": "empty", "citations": [], "elapsed_ms": _elapsed(started)}
-    hits = _retrieve(current, question, top_k, cfg)
+    hits, rerank_error = _retrieve(current, question, top_k, cfg)
     if not hits:
         return {"knowledge_base": brief, "answer": "No matching passages were found.", "mode": "empty", "citations": [], "elapsed_ms": _elapsed(started)}
     llm, rerank = cfg["llm"], cfg["rerank"]
@@ -329,7 +333,7 @@ def ask(name_or_id: str, question: str, top_k: int = 5, source: str = "api", con
         "answer": answer,
         "mode": mode,
         "llm": {"provider": llm["provider"], "model": llm["model"]} if mode == "llm" else None,
-        "rerank": {"provider": rerank["provider"], "model": rerank["model"]} if rerank["provider"] != "none" else None,
+        "rerank": _rerank_info(cfg, rerank_error) if rerank["provider"] != "none" else None,
         "elapsed_ms": _elapsed(started),
         "citations": hits,
     }
@@ -398,18 +402,19 @@ def resolve(name_or_id: str) -> dict:
     raise BadRequest(f"More than one knowledge base is named {name_or_id!r}. Use an id: {ids}")
 
 
-def _retrieve(current: dict, question: str, top_k: int, cfg: dict) -> list[dict]:
+def _retrieve(current: dict, question: str, top_k: int, cfg: dict) -> tuple[list[dict], str]:
     """Vector search, then re-rank when a re-rank model is configured.
 
     The re-ranker needs more candidates than the final count to be useful, so
-    it reorders a larger pool and the best `top_k` are kept.
+    it reorders a larger pool and the best `top_k` are kept. Returns the passages
+    and the re-rank error, if the re-rank model failed and vector order was kept.
     """
     question = question.strip()
     if not question:
         raise BadRequest("Enter a question.")
     limit = _top_k(top_k)
     if current["document_count"] == 0:
-        return []
+        return [], ""
     query = embed(
         current["embed_provider"], current["embed_model"], current["embed_dim"], [question], "query", cfg
     )[0]
@@ -417,6 +422,13 @@ def _retrieve(current: dict, question: str, top_k: int, cfg: dict) -> list[dict]
     pool = min(max(limit * 4, 20), MAX_RERANK_POOL) if reranking else limit
     hits = vectors.search(current["collection"], query, pool, current["nn_algorithm"])
     return models.rerank_hits(cfg, question, hits, limit)
+
+
+def _rerank_info(cfg: dict, error: str) -> dict:
+    info = {"provider": cfg["rerank"]["provider"], "model": cfg["rerank"]["model"]}
+    if error:
+        info.update(error=error, fallback="vector_order")
+    return info
 
 
 def _prompt(question: str, citations: list[dict]) -> str:

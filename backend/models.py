@@ -1,7 +1,11 @@
 """Call the configured LLM and re-rank model, whichever provider hosts them."""
 
+import logging
+
 from backend import bedrock, model_settings, openai_compat
 from backend.errors import BadRequest
+
+log = logging.getLogger("docflow")
 
 
 def resolve(cfg: dict, role: str) -> str:
@@ -33,14 +37,24 @@ def rerank_scores(cfg: dict, query: str, documents: list[str], top_n: int) -> li
     return sorted(valid, key=lambda pair: pair[1], reverse=True)
 
 
-def rerank_hits(cfg: dict, query: str, hits: list[dict], top_k: int) -> list[dict]:
-    """Reorder retrieved passages with the re-rank model, if one is set."""
+def rerank_hits(cfg: dict, query: str, hits: list[dict], top_k: int) -> tuple[list[dict], str]:
+    """Reorder retrieved passages with the re-rank model, if one is set.
+
+    Returns the passages and an error message. When the re-rank model fails,
+    the passages keep their vector-search order, so the question is still answered.
+    """
     if cfg["rerank"]["provider"] == "none" or not hits:
-        return hits[:top_k]
-    ranked = rerank_scores(cfg, query, [hit["text"] for hit in hits], top_k)
+        return hits[:top_k], ""
+    try:
+        ranked = rerank_scores(cfg, query, [hit["text"] for hit in hits], top_k)
+    except Exception as exc:  # providers raise BadRequest; SDKs can raise anything else
+        message = str(exc) if isinstance(exc, BadRequest) else f"{type(exc).__name__}: {exc}"
+        message = model_settings.redact(message, cfg)
+        log.warning("Re-rank failed, using vector-search order: %s", message)
+        return hits[:top_k], message
     reordered = []
     for index, score in ranked[:top_k]:
         hit = dict(hits[index])
         hit["rerank_score"] = round(score, 4)
         reordered.append(hit)
-    return reordered
+    return reordered, ""
