@@ -177,6 +177,14 @@ Use the application URL instead of loopback for a client outside the runtime. Ev
 { "mcpServers": { "docflow": { "url": "https://<your-app-url>/mcp", "headers": { "Authorization": "Bearer df_pat_..." } } } }
 ```
 
+## Working with other Flow services
+
+DocFlow stands alone; nothing here needs another app. To let a registry such as [IntelligentFlow](https://github.com/royles/IntelligentFlow) find it and connect it to DocFlow, ChartFlow and AgentFlow:
+
+- `GET /.well-known/flow-service.json` (public, no secrets) describes what DocFlow offers over MCP, what it needs and the routes that configure it.
+- With `DOCFLOW_HUB_URL`, `DOCFLOW_HUB_KEY` (the hub's announce key) and `DOCFLOW_PUBLIC_URL` set, DocFlow announces itself to the hub at startup. Leave them blank to add it in the hub by hand.
+- The hub can share the list of other services with DocFlow (`PUT /api/peers`, admin only). Anyone signed in can read it with `GET /api/peers`, and agents with the MCP tool `list_peers`. The list holds names, URLs, MCP URLs and capabilities, never tokens, and is empty until a hub shares it.
+
 ## Security
 
 DocFlow signs in every caller itself, so it works the same on Cloudera AI and elsewhere, with no identity provider to run. The code is in `backend/security/`.

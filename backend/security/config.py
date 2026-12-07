@@ -15,6 +15,7 @@ CONSENT_NOTE = "It will see what you can see, and its questions and answers will
 # admin may change it (checked by the service and in the store's SQL).
 _WRITE = {"POST", "PUT", "PATCH", "DELETE"}
 ADMIN_ROUTES = [
+    ({"PUT"}, re.compile(r"^/api/peers$")),
     ({"PUT", "POST"}, re.compile(r"^/api/models(/test)?$")),
     ({"PUT"}, re.compile(r"^/api/advanced$")),
     ({"POST"}, re.compile(r"^/api/knowledge-bases/[^/]+/documents/google-drive$")),

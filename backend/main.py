@@ -15,7 +15,7 @@ from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 
-from backend import accesslog, advanced, audit, chats, chunk_preview, google_drive, judge, model_settings, model_test, progress, security, service
+from backend import accesslog, advanced, audit, chats, chunk_preview, flow_service, google_drive, judge, model_settings, model_test, progress, security, service
 from backend.catalog import public_catalog
 from backend.errors import BadRequest, Forbidden, NotFound
 from backend.mcp_server import mcp, transport_security
@@ -44,6 +44,7 @@ async def lifespan(_app: FastAPI):
     # A mounted Starlette app does not run its own lifespan. The session
     # manager has to be started here or every MCP request fails.
     _call_quietly(security.bootstrap)
+    _call_quietly(flow_service.announce)
     _call_quietly(lambda: audit.purge(audit_retention_days()))
     async with mcp.session_manager.run():
         yield
@@ -143,6 +144,24 @@ def _call(func):
 @app.get("/api/health")
 def health() -> dict:
     return {"status": "ok", "qdrant": "remote" if _remote_qdrant() else "embedded", "mcp_path": "/mcp"}
+
+
+@app.get("/.well-known/flow-service.json", include_in_schema=False)
+def flow_service_manifest() -> dict:
+    """What this app offers and needs, for hubs such as IntelligentFlow. Public; no secrets."""
+    return flow_service.manifest()
+
+
+@app.get("/api/peers")
+def get_peers() -> dict:
+    """The other Flow services in this workspace, as shared by a registry such as IntelligentFlow. Names, URLs and capabilities; no secrets."""
+    return flow_service.peers()
+
+
+@app.put("/api/peers")
+def put_peers(payload: dict) -> dict:
+    """Replace the list of peers: `{"registry": {"name", "url"}, "peers": [...]}`. Admin only; IntelligentFlow keeps it up to date."""
+    return _call(lambda: flow_service.set_peers(payload))
 
 
 @app.get("/api/catalog")
