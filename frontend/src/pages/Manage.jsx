@@ -333,14 +333,13 @@ export default function Manage({ id, user, admin, onChange }) {
         )}
       </section>
 
+      <div className="settings-row">
       <form className="panel settings" onSubmit={onSave}>
         <h2>Settings</h2>
         <p className="hint">
           Chunk size and overlap apply to the next upload. Distance and the embedding model stay as they were when the
           base was created.
         </p>
-        <div className="with-preview">
-          <div className="config">
           <Field label="Nearest neighbour" hint="Used on the next question. Exact scan applies when this base uses a Qdrant server.">
             <select name="nn_algorithm" value={form.nn_algorithm} onChange={update}>
               {catalog.nn_algorithms.map((item) => (
@@ -368,18 +367,6 @@ export default function Manage({ id, user, admin, onChange }) {
               onOwner={(owner) => setForm((current) => ({ ...current, owner }))}
             />
           ) : null}
-          </div>
-          <aside className="preview-pane">
-          <ChunkPreview
-            chunkSize={form.chunk_size}
-            chunkOverlap={form.chunk_overlap}
-            forBase
-            summary={kb.summary || ""}
-            sources={kb.summary_documents || []}
-            documentCount={documents.length}
-          />
-          </aside>
-        </div>
         <div className="row">
           <button type="submit" disabled={busy === "save"}>
             {busy === "save" ? "Saving…" : "Save settings"}
@@ -389,6 +376,17 @@ export default function Manage({ id, user, admin, onChange }) {
           </button>
         </div>
       </form>
+      <aside className="panel preview-pane">
+          <ChunkPreview
+            chunkSize={form.chunk_size}
+            chunkOverlap={form.chunk_overlap}
+            forBase
+            summary={kb.summary || ""}
+            sources={kb.summary_documents || []}
+            documentCount={documents.length}
+          />
+      </aside>
+      </div>
     </main>
   )
 }
