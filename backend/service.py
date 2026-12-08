@@ -10,7 +10,7 @@ from pathlib import Path
 
 from backend import audit, bedrock, chats, db, followups, google_drive, indexing, judge, model_settings, models, progress, security, vectors, web_import
 from backend import starters, stopping
-from backend import describe
+from backend import cite_marks, describe
 from backend import summary as summaries
 from backend.chunking import chunk_located
 from backend.embeddings import embed
@@ -345,7 +345,7 @@ def ask(name_or_id: str, question: str, top_k: int = 5, source: str = "api", con
     stopping.check()
     llm, rerank = cfg["llm"], cfg["rerank"]
     if llm["provider"] != "none":
-        answer = models.generate(cfg, _prompt(question, hits))
+        answer = cite_marks.normalise(models.generate(cfg, _prompt(question, hits)))
         mode = "llm"
     else:
         answer = _passages(hits)
@@ -457,7 +457,7 @@ def _rerank_info(cfg: dict, error: str) -> dict:
 def _prompt(question: str, citations: list[dict]) -> str:
     lines = [
         "Answer the question using only the passages below.",
-        "Cite a passage as [1] or [2] when you use it.",
+        "Cite a passage as [1] or [2] when you use it, in plain square brackets with only the number.",
         "If the passages do not contain the answer, say so.",
         "",
     ]
