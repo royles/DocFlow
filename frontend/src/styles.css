@@ -193,6 +193,10 @@ button.small { padding: 0.25rem 0.6rem; font-size: 0.8rem; }
 .columns.even { grid-template-columns: 1fr 1fr; }
 .roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: 1rem; align-items: start; }
 .row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.manage-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(22rem, 34rem); gap: 1rem; align-items: start; }
+.manage-grid .main-col { display: grid; gap: 1rem; min-width: 0; }
+.manage-grid .preview-pane { position: sticky; top: 1rem; }
+.manage-grid .preview { margin-bottom: 0; border: 0; padding: 0; background: transparent; }
 .settings-row { display: grid; grid-template-columns: minmax(18rem, 28rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
 .settings-row .preview-pane { position: sticky; top: 1rem; }
 .settings-row .preview { margin-bottom: 0; border: 0; padding: 0; background: transparent; }
@@ -479,8 +483,8 @@ kbd { background: var(--sunken); border: 1px solid var(--border); border-radius:
   .chat-main { height: calc(100dvh - 7rem); }
   .chat.with-panel { grid-template-columns: 1fr; }
   .passage { position: fixed; inset: 0; z-index: 10; height: 100dvh; min-height: 0; border-left: 0; }
-  .columns.even, .split, .settings-row { grid-template-columns: 1fr; }
-  .settings-row .preview-pane { position: static; }
+  .columns.even, .split, .settings-row, .manage-grid { grid-template-columns: 1fr; }
+  .settings-row .preview-pane, .manage-grid .preview-pane { position: static; }
   .page { padding: 1rem; }
   .keys { display: none; }
 }
