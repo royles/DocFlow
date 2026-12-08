@@ -10,6 +10,7 @@ from pathlib import Path
 
 from backend import audit, bedrock, chats, db, followups, google_drive, indexing, judge, model_settings, models, progress, security, vectors, web_import
 from backend import starters, stopping
+from backend import describe
 from backend import summary as summaries
 from backend.chunking import chunk_located
 from backend.embeddings import embed
@@ -120,8 +121,25 @@ def delete_knowledge_base(kb_id: str) -> None:
 
 
 def list_documents(kb_id: str) -> list[dict]:
-    _require(kb_id)
-    return db.list_documents(kb_id)
+    """The base's documents with a title, short summary and reference each.
+
+    A document loaded before these were kept gets them now, from its stored start.
+    """
+    current = _require(kb_id)
+    rows = db.list_documents(kb_id)
+    for row in rows:
+        if not row["title"]:
+            text = row["excerpt"]
+            if not text and security.owns(current["owner"]):
+                try:
+                    text = summaries.from_chunks(vectors.document_start(current["collection"], row["id"], summaries.BACKFILL_CHUNKS))
+                except Exception:
+                    log.exception("Could not read the start of document %s", row["id"])
+            row.update(describe.describe(row["filename"], text, row["source_url"], "", "", row["created_at"]))
+            if security.owns(current["owner"]):
+                db.set_description(kb_id, row["id"], row)
+        row.pop("excerpt", None)
+    return rows
 
 
 INDEX_BATCH = 64
@@ -160,6 +178,8 @@ def _index(kb_id: str, filename: str, data: bytes, progress_id: str, source_url:
         raise BadRequest("No text could be read from that file.")
     progress.update(progress_id, phase="chunking")
     excerpt = summaries.first_words(document.text)
+    created = _now()
+    details = describe.describe(safe_name, document.text, source_url, document.title, document.author, created)
     located = chunk_located(document.text, current["chunk_size"], current["chunk_overlap"])
     pieces = [piece for piece, _, _ in located]
     limit = max_chunks()
@@ -214,9 +234,10 @@ def _index(kb_id: str, filename: str, data: bytes, progress_id: str, source_url:
             "filename": safe_name,
             "byte_size": len(data),
             "chunk_count": len(pieces),
-            "created_at": _now(),
+            "created_at": created,
             "source_url": source_url,
             "excerpt": excerpt,
+            **details,
         }
         db.insert_document(row)
     except Exception:

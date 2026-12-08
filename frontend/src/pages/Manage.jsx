@@ -311,12 +311,17 @@ export default function Manage({ id, user, admin, onChange }) {
             {documents.map((doc) => (
               <li key={doc.id}>
                 <div>
-                  <strong>{doc.filename}</strong>
-                  {doc.source_url ? (
-                    <a className="source-link" href={doc.source_url} target="_blank" rel="noreferrer noopener">
-                      {doc.source_url}
-                    </a>
-                  ) : null}
+                  <strong>{doc.title || doc.filename}</strong>
+                  {doc.brief ? <span className="doc-brief">{doc.brief}</span> : null}
+                  <span className="doc-ref">
+                    {doc.source_url ? (
+                      <a className="source-link" href={doc.source_url} target="_blank" rel="noreferrer noopener">
+                        {doc.reference || doc.source_url}
+                      </a>
+                    ) : (
+                      doc.reference || doc.filename
+                    )}
+                  </span>
                   <small>{doc.chunk_count} {doc.chunk_count === 1 ? "chunk" : "chunks"}</small>
                 </div>
                 <button type="button" className="danger" onClick={() => onDeleteDocument(doc.id)} disabled={busy === "delete-doc"}>
