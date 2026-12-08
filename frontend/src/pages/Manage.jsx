@@ -78,7 +78,7 @@ export default function Manage({ id, user, admin, onChange }) {
   const onSave = (event) => {
     event.preventDefault()
     run("save", async () => {
-      const { owner, ...rest } = form
+      const { owner, name, description, ...rest } = form
       const saved = await api.updateKnowledgeBase(id, {
         ...rest,
         ...(users ? { owner } : {}),
@@ -90,6 +90,19 @@ export default function Manage({ id, user, admin, onChange }) {
       setNotice("Saved. Chunk settings apply to the next upload.")
     })
   }
+
+  const onSaveDetails = (event) => {
+    event.preventDefault()
+    run("details", async () => {
+      const saved = await api.updateKnowledgeBase(id, { name: form.name.trim(), description: form.description.trim() })
+      setKb(saved)
+      setForm((current) => ({ ...current, name: saved.name, description: saved.description }))
+      onChange()
+      setNotice("Name and description saved.")
+    })
+  }
+
+  const detailsChanged = form && kb && (form.name.trim() !== kb.name || form.description.trim() !== kb.description)
 
   const onDeleteBase = () => {
     if (!window.confirm(`Delete ${kb.name}? Documents and vectors are removed.`)) return
@@ -242,6 +255,21 @@ export default function Manage({ id, user, admin, onChange }) {
       {error ? <p className="banner">{error}</p> : null}
       {notice ? <p className="notice">{notice}</p> : null}
 
+      <form className="panel details" onSubmit={onSaveDetails}>
+        <h2>Details</h2>
+        <Field label="Name">
+          <input name="name" value={form.name} onChange={update} required maxLength={80} />
+        </Field>
+        <Field label="Description">
+          <textarea name="description" value={form.description} onChange={update} rows={2} maxLength={500} />
+        </Field>
+        <div className="row">
+          <button type="submit" disabled={busy === "details" || !detailsChanged || !form.name.trim()}>
+            {busy === "details" ? "Saving…" : "Save details"}
+          </button>
+        </div>
+      </form>
+
       <section
         className={`panel${dragging ? " dragging" : ""}`}
         onDragOver={(event) => {
@@ -276,6 +304,9 @@ export default function Manage({ id, user, admin, onChange }) {
         {documents.length === 0 ? (
           <p className="empty">Nothing uploaded yet.</p>
         ) : (
+          <DocumentSummary kb={kb} documents={documents} />
+        )}
+        {documents.length === 0 ? null : (
           <ul className="docs">
             {documents.map((doc) => (
               <li key={doc.id}>
@@ -303,10 +334,8 @@ export default function Manage({ id, user, admin, onChange }) {
           Chunk size and overlap apply to the next upload. Distance and the embedding model stay as they were when the
           base was created.
         </p>
-        <div className="split">
-          <Field label="Name">
-            <input name="name" value={form.name} onChange={update} required maxLength={80} />
-          </Field>
+        <div className="with-preview">
+          <div className="config">
           <Field label="Nearest neighbour" hint="Used on the next question. Exact scan applies when this base uses a Qdrant server.">
             <select name="nn_algorithm" value={form.nn_algorithm} onChange={update}>
               {catalog.nn_algorithms.map((item) => (
@@ -316,36 +345,36 @@ export default function Manage({ id, user, admin, onChange }) {
               ))}
             </select>
           </Field>
-        </div>
-        <Field label="Description">
-          <textarea name="description" value={form.description} onChange={update} rows={2} maxLength={500} />
-        </Field>
-        <div className="split">
-          <Field label="Chunk size">
-            <input name="chunk_size" type="number" min={100} max={8000} value={form.chunk_size} onChange={update} />
-          </Field>
-          <Field label="Overlap">
-            <input name="chunk_overlap" type="number" min={0} value={form.chunk_overlap} onChange={update} />
-          </Field>
-        </div>
-        <ChunkPreview
-          chunkSize={form.chunk_size}
-          chunkOverlap={form.chunk_overlap}
-          forBase
-          summary={kb.summary || ""}
-          sources={kb.summary_documents || []}
-          documentCount={documents.length}
-        />
-        {user?.username ? (
-          <Sharing
-            noun="knowledge base"
-            value={form.visibility}
-            onChange={(visibility) => setForm((current) => ({ ...current, visibility }))}
-            owner={form.owner}
-            users={users}
-            onOwner={(owner) => setForm((current) => ({ ...current, owner }))}
+          <div className="split">
+            <Field label="Chunk size">
+              <input name="chunk_size" type="number" min={100} max={8000} value={form.chunk_size} onChange={update} />
+            </Field>
+            <Field label="Overlap">
+              <input name="chunk_overlap" type="number" min={0} value={form.chunk_overlap} onChange={update} />
+            </Field>
+          </div>
+          {user?.username ? (
+            <Sharing
+              noun="knowledge base"
+              value={form.visibility}
+              onChange={(visibility) => setForm((current) => ({ ...current, visibility }))}
+              owner={form.owner}
+              users={users}
+              onOwner={(owner) => setForm((current) => ({ ...current, owner }))}
+            />
+          ) : null}
+          </div>
+          <aside className="preview-pane">
+          <ChunkPreview
+            chunkSize={form.chunk_size}
+            chunkOverlap={form.chunk_overlap}
+            forBase
+            summary={kb.summary || ""}
+            sources={kb.summary_documents || []}
+            documentCount={documents.length}
           />
-        ) : null}
+          </aside>
+        </div>
         <div className="row">
           <button type="submit" disabled={busy === "save"}>
             {busy === "save" ? "Saving…" : "Save settings"}
@@ -356,6 +385,26 @@ export default function Manage({ id, user, admin, onChange }) {
         </div>
       </form>
     </main>
+  )
+}
+
+function size(bytes) {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
+
+function DocumentSummary({ kb, documents }) {
+  const chunks = documents.reduce((total, doc) => total + (doc.chunk_count || 0), 0)
+  const bytes = documents.reduce((total, doc) => total + (doc.byte_size || 0), 0)
+  const count = documents.length
+  return (
+    <div className="doc-summary">
+      <p>
+        <strong>{count}</strong> {count === 1 ? "document" : "documents"} loaded and indexed as <strong>{chunks}</strong>{" "}
+        {chunks === 1 ? "chunk" : "chunks"} ({size(bytes)}), embedded with {kb.embed_model}. Their summary (500 words at most) is the sample in the chunk preview under Settings.
+      </p>
+    </div>
   )
 }
 

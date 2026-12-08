@@ -1,15 +1,17 @@
 """The first words of each document, and the combined summary kept with a knowledge base.
 
-Each document contributes only its first `WORDS_PER_DOCUMENT` words. The summary joins those
-excerpts in the order the documents were loaded. It is capped at `SUMMARY_CHARS`, which is also
-the longest text the chunk preview accepts, so the preview can always show all of it.
+Each document is read for its first `WORDS_PER_DOCUMENT` words. The summary joins the excerpts in
+the order the documents were loaded and is never longer than `SUMMARY_WORDS` words, however many
+documents there are. It is also capped at `SUMMARY_CHARS`, the longest text the chunk preview
+accepts, so the preview can always show all of it.
 """
 
 import re
 
 WORDS_PER_DOCUMENT = 500
+SUMMARY_WORDS = 500
 SUMMARY_CHARS = 8000
-MIN_SHARE = 400
+MIN_SHARE_WORDS = 40
 # Chunks fetched from the index when a document has no stored excerpt. At the smallest chunk size
 # (100 characters) 80 chunks are about 8000 characters, more than 500 words.
 BACKFILL_CHUNKS = 80
@@ -46,22 +48,25 @@ def trim(text: str, limit: int) -> str:
 def combine(excerpts: list[tuple[str, str]]) -> tuple[str, list[str]]:
     """Join (file name, excerpt) pairs, oldest first, into the summary and the names it used.
 
-    The budget is shared evenly, but each document gets at least `MIN_SHARE` characters. When
-    that does not fit them all, the newest documents are kept.
+    The `SUMMARY_WORDS` budget is shared evenly, but each document gets at least `MIN_SHARE_WORDS`.
+    When that does not fit them all, the newest documents are kept.
     """
     present = [(name, excerpt) for name, excerpt in excerpts if excerpt.strip()]
     if not present:
         return "", []
-    share = max(MIN_SHARE, SUMMARY_CHARS // len(present))
+    share = max(MIN_SHARE_WORDS, SUMMARY_WORDS // len(present))
     chosen: list[tuple[str, str]] = []
-    used = 0
+    words = 0
+    chars = 0
     for name, excerpt in reversed(present):
-        part = trim(excerpt, share)
+        part = first_words(excerpt, share)
+        count = len(_WORD.findall(part))
         cost = len(part) + (2 if chosen else 0)
-        if used + cost > SUMMARY_CHARS:
+        if words + count > SUMMARY_WORDS or chars + cost > SUMMARY_CHARS:
             break
         chosen.append((name, part))
-        used += cost
+        words += count
+        chars += cost
     chosen.reverse()
     return "\n\n".join(part for _, part in chosen), [name for name, _ in chosen]
 

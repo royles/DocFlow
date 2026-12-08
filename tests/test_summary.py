@@ -49,6 +49,7 @@ class SummaryModuleTests(unittest.TestCase):
         excerpts = [(f"d{i}.txt", summary.first_words(words(f"d{i}w", 600))) for i in range(40)]
         text, names = summary.combine(excerpts)
         self.assertLessEqual(len(text), summary.SUMMARY_CHARS)
+        self.assertLessEqual(len(text.split()), 500)
         self.assertEqual(names[-1], "d39.txt")
         self.assertEqual(names, sorted(names, key=lambda name: int(name[1:-4])))
         self.assertLess(len(names), 40)
@@ -92,7 +93,7 @@ class SummaryApiTests(unittest.TestCase):
     def test_a_new_base_has_no_summary(self):
         self.assertEqual((self.kb["summary"], self.kb["summary_documents"]), ("", []))
 
-    def test_each_upload_adds_the_first_500_words_of_that_document(self):
+    def test_the_summary_is_500_words_or_fewer_and_shared_between_documents(self):
         self.upload("alpha.txt", words("a", 600))
         first = self.current()
         self.assertTrue(has(first["summary"], "a499"))
@@ -100,8 +101,10 @@ class SummaryApiTests(unittest.TestCase):
         self.upload("beta.txt", words("b", 600))
         both = self.current()
         self.assertEqual(both["summary_documents"], ["alpha.txt", "beta.txt"])
-        self.assertTrue(has(both["summary"], "b499"))
-        self.assertFalse(has(both["summary"], "b500"))
+        self.assertLessEqual(len(both["summary"].split()), 500)
+        self.assertTrue(has(both["summary"], "a249"))
+        self.assertFalse(has(both["summary"], "a250"))
+        self.assertTrue(has(both["summary"], "b249"))
         self.assertLess(both["summary"].index("a0"), both["summary"].index("b0"))
 
     def test_the_upload_response_does_not_carry_the_excerpt(self):
@@ -136,6 +139,7 @@ class SummaryApiTests(unittest.TestCase):
             self.upload(f"doc{index}.txt", words(f"d{index}w", 700))
         text = self.current()["summary"]
         self.assertLessEqual(len(text), summary.SUMMARY_CHARS)
+        self.assertLessEqual(len(text.split()), 500)
         reply = self.http.post("/api/chunk-preview", json={"text": text, "chunk_size": 800, "chunk_overlap": 120})
         self.assertEqual(reply.status_code, 200, reply.text)
 

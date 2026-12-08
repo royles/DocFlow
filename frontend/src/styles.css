@@ -193,6 +193,9 @@ button.small { padding: 0.25rem 0.6rem; font-size: 0.8rem; }
 .columns.even { grid-template-columns: 1fr 1fr; }
 .roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: 1rem; align-items: start; }
 .row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.with-preview { display: grid; grid-template-columns: minmax(18rem, 26rem) minmax(0, 1fr); gap: 1.25rem; align-items: start; margin-top: 0.5rem; }
+.with-preview .preview-pane { position: sticky; top: 1rem; }
+.with-preview .preview { margin-bottom: 0; }
 .split { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; align-items: start; }
 
 /* Forms */
@@ -224,6 +227,12 @@ input[type="checkbox"] { width: auto; }
 
 .file { cursor: pointer; }
 .file input { display: none; }
+.doc-summary { margin: 0.9rem 0 0; padding: 0.7rem 0.85rem; border: 1px solid var(--border); border-radius: 8px; background: var(--accent-soft); }
+.doc-summary p { margin: 0; }
+.doc-summary details { margin-top: 0.5rem; }
+.doc-summary summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; }
+.doc-summary .full { white-space: pre-wrap; margin-top: 0.5rem; font-size: 0.9rem; max-height: 16rem; overflow: auto; }
+.panel.details + .panel { margin-top: 1rem; }
 .docs { list-style: none; padding: 0; margin: 0.9rem 0 0; display: grid; }
 .docs li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.6rem 0; border-top: 1px solid var(--border); }
 .docs div { display: grid; }
@@ -468,7 +477,8 @@ kbd { background: var(--sunken); border: 1px solid var(--border); border-radius:
   .chat-main { height: calc(100dvh - 7rem); }
   .chat.with-panel { grid-template-columns: 1fr; }
   .passage { position: fixed; inset: 0; z-index: 10; height: 100dvh; min-height: 0; border-left: 0; }
-  .columns.even, .split { grid-template-columns: 1fr; }
+  .columns.even, .split, .with-preview { grid-template-columns: 1fr; }
+  .with-preview .preview-pane { position: static; }
   .page { padding: 1rem; }
   .keys { display: none; }
 }

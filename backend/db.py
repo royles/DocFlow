@@ -157,7 +157,7 @@ def _init(conn: sqlite3.Connection) -> None:
     _add_column(conn, "interactions", "conversation_id TEXT")
     _add_column(conn, "interactions", "followups TEXT")
     _add_column(conn, "documents", "source_url TEXT NOT NULL DEFAULT ''")
-    # The first 500 words of each document, and the summary of them kept with the knowledge base.
+    # The first 500 words of each document, and the summary (at most 500 words) of them kept with the knowledge base.
     _add_column(conn, "documents", "excerpt TEXT NOT NULL DEFAULT ''")
     _add_column(conn, "knowledge_bases", "summary TEXT NOT NULL DEFAULT ''")
     _add_column(conn, "knowledge_bases", "summary_docs TEXT NOT NULL DEFAULT '[]'")
