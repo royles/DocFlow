@@ -23,6 +23,8 @@ class Extracted:
     text: str
     pages: list[tuple[int, int, int]] = field(default_factory=list)  # (start, end, page number)
     first_line: int | None = None  # line number of the first character of `text`
+    title: str = ""  # the file's own title, when it has one
+    author: str = ""
 
     def locate(self, start: int, end: int) -> dict:
         """Where the characters start..end sit: offsets, plus pages or lines when known."""
@@ -54,9 +56,11 @@ def extract(filename: str, data: bytes) -> Extracted:
     if suffix == ".pdf":
         return _pdf(data)
     if suffix == ".docx":
-        return Extracted(normalize(_docx(data)))
+        text, title, author = _docx(data)
+        return Extracted(normalize(text), title=title, author=author)
     if suffix in (".html", ".htm"):
-        return Extracted(normalize(read_html(data)[1]))
+        title, text = read_html(data)
+        return Extracted(normalize(text), title=title)
     raw = data.decode("utf-8-sig", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
     text = raw.strip()
     if suffix not in LINE_BASED:
@@ -82,10 +86,11 @@ def _pdf(data: bytes) -> Extracted:
             text += "\n\n"
         pages.append((len(text), len(text) + len(part), number))
         text += part
-    return Extracted(text, pages)
+    info = reader.metadata
+    return Extracted(text, pages, title=str(getattr(info, "title", "") or ""), author=str(getattr(info, "author", "") or ""))
 
 
-def _docx(data: bytes) -> str:
+def _docx(data: bytes) -> tuple[str, str, str]:
     from docx import Document
 
     document = Document(io.BytesIO(data))
@@ -95,7 +100,8 @@ def _docx(data: bytes) -> str:
             cells = [cell.text.strip() for cell in row.cells if cell.text.strip()]
             if cells:
                 lines.append(" | ".join(cells))
-    return "\n".join(lines).strip()
+    props = document.core_properties
+    return "\n".join(lines).strip(), str(props.title or ""), str(props.author or "")
 
 
 class _Readable(HTMLParser):

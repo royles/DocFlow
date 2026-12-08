@@ -159,6 +159,9 @@ def _init(conn: sqlite3.Connection) -> None:
     _add_column(conn, "documents", "source_url TEXT NOT NULL DEFAULT ''")
     # The first 500 words of each document, and the summary (at most 500 words) of them kept with the knowledge base.
     _add_column(conn, "documents", "excerpt TEXT NOT NULL DEFAULT ''")
+    _add_column(conn, "documents", "title TEXT NOT NULL DEFAULT ''")
+    _add_column(conn, "documents", "brief TEXT NOT NULL DEFAULT ''")
+    _add_column(conn, "documents", "reference TEXT NOT NULL DEFAULT ''")
     _add_column(conn, "knowledge_bases", "summary TEXT NOT NULL DEFAULT ''")
     _add_column(conn, "knowledge_bases", "summary_docs TEXT NOT NULL DEFAULT '[]'")
     # Starter questions for a new chat, and the summary and model they were written for.
@@ -300,7 +303,8 @@ def list_documents(kb_id: str) -> list[dict[str, Any]]:
     with connection() as conn:
         rows = conn.execute(
             f"""
-            SELECT d.id, d.kb_id, d.filename, d.byte_size, d.chunk_count, d.created_at, d.source_url
+            SELECT d.id, d.kb_id, d.filename, d.byte_size, d.chunk_count, d.created_at, d.source_url,
+                   d.title, d.brief, d.reference, d.excerpt
             FROM documents d JOIN knowledge_bases kb ON kb.id = d.kb_id
             WHERE d.kb_id = ? AND {visible}
             ORDER BY d.created_at DESC
@@ -323,6 +327,15 @@ def document_excerpts(kb_id: str) -> list[dict[str, Any]]:
             "SELECT id, filename, excerpt FROM documents WHERE kb_id = ? ORDER BY created_at, rowid", (kb_id,)
         ).fetchall()
     return [dict(row) for row in rows]
+
+
+def set_description(kb_id: str, doc_id: str, fields: dict[str, str]) -> None:
+    owned, params = _owned_kb(kb_id)
+    with connection() as conn:
+        conn.execute(
+            f"UPDATE documents SET title = ?, brief = ?, reference = ? WHERE kb_id = ? AND id = ? AND {owned}",
+            (fields["title"], fields["brief"], fields["reference"], kb_id, doc_id, *params),
+        )
 
 
 def set_excerpt(kb_id: str, doc_id: str, excerpt: str) -> None:
