@@ -30,7 +30,7 @@ def list_knowledge_bases() -> list[dict]:
 
 
 def get_knowledge_base(kb_id: str) -> dict:
-    """A base with its summary: the first 500 words of each of its documents, combined."""
+    """A base with its summary: the start of each of its documents, combined into at most 500 words."""
     row = _require(kb_id)
     if row["document_count"] and not row["summary"] and security.owns(row["owner"]) and kb_id not in _summary_tried:
         # Documents loaded before summaries existed: build theirs from the index, once.

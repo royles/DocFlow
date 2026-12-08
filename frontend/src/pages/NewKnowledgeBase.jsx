@@ -62,7 +62,7 @@ export default function NewKnowledgeBase({ welcome, auth, onChange }) {
     embedding?.provider === "local" ? "the built-in local embedder" : `${embedding?.model} (${embedding?.provider})`
 
   return (
-    <main className="workspace narrow">
+    <main className="workspace">
       <div className="section-head">
         <h1>{welcome ? "Welcome to DocFlow" : "New knowledge base"}</h1>
         <p>
@@ -73,53 +73,59 @@ export default function NewKnowledgeBase({ welcome, auth, onChange }) {
       </div>
       {error ? <p className="banner">{error}</p> : null}
       <form className="panel" onSubmit={onCreate}>
-        <Field label="Name">
-          <input name="name" value={form.name} onChange={update} required maxLength={80} autoFocus />
-        </Field>
-        <Field label="Description">
-          <textarea name="description" value={form.description} onChange={update} rows={2} maxLength={500} />
-        </Field>
-        {auth ? (
-          <Sharing noun="knowledge base" value={form.visibility} onChange={(visibility) => setForm((current) => ({ ...current, visibility }))} />
-        ) : null}
-        <div className="split">
-          <Field label="Chunk size" hint="Characters per passage.">
-            <input name="chunk_size" type="number" min={100} max={8000} value={form.chunk_size} onChange={update} />
+        <div className="with-preview">
+          <div className="config">
+          <Field label="Name">
+            <input name="name" value={form.name} onChange={update} required maxLength={80} autoFocus />
           </Field>
-          <Field label="Overlap" hint="Characters shared with the next passage.">
-            <input name="chunk_overlap" type="number" min={0} value={form.chunk_overlap} onChange={update} />
+          <Field label="Description">
+            <textarea name="description" value={form.description} onChange={update} rows={2} maxLength={500} />
           </Field>
+          {auth ? (
+            <Sharing noun="knowledge base" value={form.visibility} onChange={(visibility) => setForm((current) => ({ ...current, visibility }))} />
+          ) : null}
+          <div className="split">
+            <Field label="Chunk size" hint="Characters per passage.">
+              <input name="chunk_size" type="number" min={100} max={8000} value={form.chunk_size} onChange={update} />
+            </Field>
+            <Field label="Overlap" hint="Characters shared with the next passage.">
+              <input name="chunk_overlap" type="number" min={0} value={form.chunk_overlap} onChange={update} />
+            </Field>
+          </div>
+          <div className="split">
+            <Field
+              label="Nearest neighbour"
+              hint="On a Qdrant server, HNSW is approximate and exact scans every vector. The embedded index always scans every vector."
+            >
+              <select name="nn_algorithm" value={form.nn_algorithm} onChange={update}>
+                {(catalog?.nn_algorithms || []).map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Distance">
+              <select name="distance" value={form.distance} onChange={update}>
+                {(catalog?.distances || []).map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          {embedding ? (
+            <p className="note">
+              This base will embed with {embedLabel}, {embedding.dimensions} dimensions. The choice is fixed once the base
+              is created. Change it on the <a href="#/models">Models</a> page first.
+            </p>
+          ) : null}
+          </div>
+          <aside className="preview-pane">
+          <ChunkPreview chunkSize={form.chunk_size} chunkOverlap={form.chunk_overlap} />
+          </aside>
         </div>
-        <ChunkPreview chunkSize={form.chunk_size} chunkOverlap={form.chunk_overlap} />
-        <div className="split">
-          <Field
-            label="Nearest neighbour"
-            hint="On a Qdrant server, HNSW is approximate and exact scans every vector. The embedded index always scans every vector."
-          >
-            <select name="nn_algorithm" value={form.nn_algorithm} onChange={update}>
-              {(catalog?.nn_algorithms || []).map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Distance">
-            <select name="distance" value={form.distance} onChange={update}>
-              {(catalog?.distances || []).map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-        </div>
-        {embedding ? (
-          <p className="note">
-            This base will embed with {embedLabel}, {embedding.dimensions} dimensions. The choice is fixed once the base
-            is created. Change it on the <a href="#/models">Models</a> page first.
-          </p>
-        ) : null}
         <button type="submit" disabled={busy || !catalog}>
           {busy ? "Creating…" : "Create knowledge base"}
         </button>

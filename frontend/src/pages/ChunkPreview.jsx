@@ -29,8 +29,7 @@ function describeSources(names, total) {
   return `${shown}${more}.${left}`
 }
 
-// With a summary, the preview shows the knowledge base's own documents: the first 500 words of
-// each, combined. It follows the summary as documents are loaded, until a different text is chosen.
+// With a summary, the preview shows a summary of the knowledge base's own documents: at most 500 words, made from the start of each. It follows the summary as documents are loaded, until a different text is chosen.
 export default function ChunkPreview({ chunkSize, chunkOverlap, forBase = false, summary = "", sources = [], documentCount = 0 }) {
   const [mode, setMode] = useState(summary ? "documents" : "builtin")
   const [chosen, setChosen] = useState(false)
@@ -128,14 +127,14 @@ export default function ChunkPreview({ chunkSize, chunkOverlap, forBase = false,
       </div>
       {sample?.source === "documents" ? (
         <p className="hint">
-          The first 500 words of each document loaded, combined: {describeSources(sources, documentCount)} It updates as
+          A summary of at most 500 words, made from the start of each document loaded: {describeSources(sources, documentCount)} It updates as
           documents are loaded. Change the chunk size or overlap to see where the cuts fall.
         </p>
       ) : (
         <p className="hint">
           About 500 words describing the RAG process
           {sample?.source === "llm" ? `, written by ${sample.model}` : ""}.{" "}
-          {forBase && documentCount === 0 ? "Load a document and this shows its first 500 words instead. " : ""}
+          {forBase && documentCount === 0 ? "Load a document and this shows a summary of it instead. " : ""}
           Change the chunk size or overlap to see where the cuts fall.
         </p>
       )}
