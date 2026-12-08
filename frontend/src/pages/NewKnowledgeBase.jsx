@@ -72,9 +72,8 @@ export default function NewKnowledgeBase({ welcome, auth, onChange }) {
         </p>
       </div>
       {error ? <p className="banner">{error}</p> : null}
+      <div className="settings-row">
       <form className="panel" onSubmit={onCreate}>
-        <div className="with-preview">
-          <div className="config">
           <Field label="Name">
             <input name="name" value={form.name} onChange={update} required maxLength={80} autoFocus />
           </Field>
@@ -121,15 +120,14 @@ export default function NewKnowledgeBase({ welcome, auth, onChange }) {
               is created. Change it on the <a href="#/models">Models</a> page first.
             </p>
           ) : null}
-          </div>
-          <aside className="preview-pane">
-          <ChunkPreview chunkSize={form.chunk_size} chunkOverlap={form.chunk_overlap} />
-          </aside>
-        </div>
         <button type="submit" disabled={busy || !catalog}>
           {busy ? "Creating…" : "Create knowledge base"}
         </button>
       </form>
+        <aside className="panel preview-pane">
+          <ChunkPreview chunkSize={form.chunk_size} chunkOverlap={form.chunk_overlap} />
+        </aside>
+      </div>
     </main>
   )
 }
