@@ -21,6 +21,22 @@ export function Highlight({ text, terms }) {
   return text.split(pattern).map((part, index) => (index % 2 ? <mark key={index}>{part}</mark> : part))
 }
 
+// Models often cite as 【2】, 【2†source】, ［2］, [Passage 2] or [2-4]; these become [2] or [2, 3, 4].
+const CITE_MARK = /[[【［〔〖]\s*(?:(?:passage|source|ref|chunk)s?\s*)?(\d+(?:\s*(?:[,;–-]|and)\s*\d+)*)(?:\s*†[^\]】］〕〗\n]*)?\s*[\]】］〕〗]/gi
+
+function citeNumbers(spec) {
+  const out = []
+  for (const part of spec.split(/\s*(?:[,;]|and)\s*/)) {
+    const bounds = part.split(/\s*[–-]\s*/).map(Number)
+    if (bounds.length === 2 && bounds[0] <= bounds[1] && bounds[1] - bounds[0] < 20) {
+      for (let n = bounds[0]; n <= bounds[1]; n += 1) out.push(n)
+    } else out.push(...bounds.filter((n) => Number.isFinite(n)))
+  }
+  return [...new Set(out)]
+}
+
+export const normaliseCitations = (text) => text.replace(CITE_MARK, (_, spec) => `[${citeNumbers(spec).join(", ")}]`)
+
 const INLINE = /(\*\*[^*]+\*\*|`[^`]+`|\[\d+(?:\s*,\s*\d+)*\])/g
 const LIST_ITEM = /^\s*(?:[-*•]|\d+[.)])\s+/
 
@@ -53,7 +69,7 @@ function inline(text, count, onCite, selected) {
 // A small renderer for what chat models usually write: paragraphs, lists, bold,
 // code, and [n] citations that become buttons.
 export function Answer({ text, count, onCite, selected }) {
-  return text
+  return normaliseCitations(text)
     .trim()
     .split(/\n{2,}/)
     .map((block, index) => {
