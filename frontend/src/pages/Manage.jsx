@@ -255,6 +255,8 @@ export default function Manage({ id, user, admin, onChange }) {
       {error ? <p className="banner">{error}</p> : null}
       {notice ? <p className="notice">{notice}</p> : null}
 
+      <div className="manage-grid">
+      <div className="main-col">
       <form className="panel details" onSubmit={onSaveDetails}>
         <h2>Details</h2>
         <Field label="Name">
@@ -333,7 +335,6 @@ export default function Manage({ id, user, admin, onChange }) {
         )}
       </section>
 
-      <div className="settings-row">
       <form className="panel settings" onSubmit={onSave}>
         <h2>Settings</h2>
         <p className="hint">
@@ -376,6 +377,7 @@ export default function Manage({ id, user, admin, onChange }) {
           </button>
         </div>
       </form>
+      </div>
       <aside className="panel preview-pane">
           <ChunkPreview
             chunkSize={form.chunk_size}
@@ -405,7 +407,7 @@ function DocumentSummary({ kb, documents }) {
     <div className="doc-summary">
       <p>
         <strong>{count}</strong> {count === 1 ? "document" : "documents"} loaded and indexed as <strong>{chunks}</strong>{" "}
-        {chunks === 1 ? "chunk" : "chunks"} ({size(bytes)}), embedded with {kb.embed_model}. Their summary (500 words at most) is the sample in the chunk preview under Settings.
+        {chunks === 1 ? "chunk" : "chunks"} ({size(bytes)}), embedded with {kb.embed_model}. Their summary (500 words at most) is the sample in the chunk preview.
       </p>
     </div>
   )
